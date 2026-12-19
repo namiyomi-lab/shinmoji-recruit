@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>心不全シミュレーター｜患者の体と循環で見る原因と負荷</title>
+<style>
+  :root{
+    --ink:#1c2733; --sub:#55636f; --line:#d8dee4; --paper:#fbfaf7;
+    --navy:#123a5f; --accent:#d6455a; --accent2:#1f7a5c;
+    --amber:#b97a1c; --rose:#c2496b; --violet:#6a5aa8; --green:#2e7d52;
+    --panel:#ffffff; --blue:#5b84c4;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{-webkit-text-size-adjust:100%;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+    background:var(--paper); color:var(--ink); line-height:1.6;}
+  /* ===== 1画面レイアウト: 絶対配置の重ねは使わず、通常フローだけで組む（崩壊防止） ===== */
+  .app{display:flex; flex-direction:column; height:100dvh; max-width:1560px; margin:0 auto; padding:10px 14px 12px;}
+  header.top{display:flex; align-items:baseline; gap:14px; border-bottom:2px solid var(--navy); padding-bottom:5px; margin-bottom:8px; flex-wrap:wrap;}
+  header.top h1{font-size:20px; font-weight:800; color:var(--navy); letter-spacing:.02em; white-space:nowrap;}
+  header.top p{font-size:12px; color:var(--sub);}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:10px 12px;}
+  .panel h2{font-size:13.5px; color:var(--navy); font-weight:800;}
+  .panel h2 .h2sub{font-size:11px; font-weight:500; color:var(--sub); margin-left:6px;}
+  /* 原因ボタン */
+  .causePanel{margin-bottom:10px; padding:8px 12px; flex:none;}
+  .causePanel .cpHead{display:flex; align-items:baseline; gap:8px; margin-bottom:6px; flex-wrap:wrap;}
+  .causes{display:grid; grid-template-columns:repeat(6,1fr); gap:6px;}
+  .causes button{appearance:none; font:inherit; font-size:13px; font-weight:700; color:var(--navy);
+    background:#fff; border:1.5px solid var(--navy); border-radius:10px; padding:5px 6px 4px; cursor:pointer; min-height:42px;}
+  .causes button small{display:block; font-size:10px; font-weight:500; color:var(--sub); line-height:1.3;}
+  .causes button.on{background:var(--navy); color:#fff;}
+  .causes button.on small{color:#cfdce8;}
+  /* メイン: 図（左・主役）+ 操作・数値（右） */
+  .main{flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 336px; gap:12px;}
+  /* ステージ（患者の体と循環） */
+  .stagePanel{display:flex; flex-direction:column; min-height:0; overflow:hidden;}
+  .stageHead{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+  .stageHead h2{margin-right:auto;}
+  .phasePill{display:inline-block; background:var(--navy); color:#fff;
+    font-size:12px; font-weight:700; padding:4px 11px; border-radius:999px; white-space:nowrap;}
+  #bodySvg{flex:1; min-height:0; width:100%; display:block;}
+  .stageCap{border-top:1px dotted var(--line); margin-top:4px; padding-top:6px; flex:none;}
+  .causeDesc{font-size:12.5px; background:#f2f6fa; border-left:4px solid var(--navy);
+    padding:6px 9px; border-radius:0 8px 8px 0; line-height:1.55;}
+  .oneline{font-size:12.5px; font-weight:600; background:#fdf6ec; border-left:4px solid var(--amber);
+    padding:6px 9px; border-radius:0 8px 8px 0; margin-top:6px; line-height:1.55;}
+  .oneline:empty{display:none;}
+  /* PVループ（右カラム内の通常フロー） */
+  .pvPanel h3{font-size:12px; color:var(--navy); font-weight:800;}
+  .pvPanel h3 span{font-weight:500; color:var(--sub); font-size:10.5px; margin-left:4px;}
+  #pvSvg{display:block; width:100%; height:auto;}
+  /* 拍動コントロール */
+  .beatCtl{display:flex; align-items:center; gap:6px; flex-wrap:wrap;}
+  .beatCtl .cap{font-size:11.5px; font-weight:700; color:var(--navy);}
+  .speeds{display:flex; gap:3px;}
+  .speeds button{appearance:none; font:inherit; font-size:11.5px; font-weight:700; padding:4px 8px; min-height:30px;
+    border:1.5px solid var(--line); border-radius:8px; background:#fff; color:var(--sub); cursor:pointer;}
+  .speeds button.on{border-color:var(--navy); color:var(--navy); background:#eef3f8;}
+  /* 右カラム */
+  .side{display:flex; flex-direction:column; gap:10px; min-height:0; overflow-y:auto; padding-right:2px; scrollbar-width:thin;}
+
+  .side .panel{flex:none;}
+  .efRow{display:flex; gap:12px; align-items:stretch; margin-top:6px;}
+  .efBox{border:1.5px solid var(--navy); border-radius:12px; padding:6px 12px 5px; text-align:center; min-width:112px;}
+  .efBox .efLabel{font-size:10.5px; font-weight:700; color:var(--sub);}
+  .efBox .efVal{font-size:36px; font-weight:800; color:var(--navy); line-height:1.05; font-variant-numeric:tabular-nums;}
+  .efBox .efVal small{font-size:16px; margin-left:2px;}
+  .efBox .efClass{font-size:11px; font-weight:700; color:var(--accent2);}
+  .miniNums{flex:1; display:grid; grid-template-columns:1fr; gap:2px 12px; align-content:center;}
+  .miniNums .row{display:flex; justify-content:space-between; align-items:baseline; gap:6px; border-bottom:1px dotted var(--line); padding:1px 0;}
+  .miniNums .k{font-size:11px; color:var(--sub); white-space:nowrap;}
+  .miniNums .v{font-size:13.5px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap;}
+  .numChips{display:flex; gap:6px; margin-top:8px;}
+  .numChips .chip{flex:1; border:1px solid var(--line); border-radius:10px; padding:4px 6px; text-align:center;}
+  .numChips .chip .k{font-size:10px; color:var(--sub); font-weight:700;}
+  .numChips .chip .v{font-size:16px; font-weight:800; color:var(--navy); font-variant-numeric:tabular-nums; line-height:1.25;}
+  .numChips .chip .v small{font-size:10.5px; font-weight:700;}
+  /* レバー */
+  .lever{margin:8px 0 0; border-top:1px dotted var(--line); padding-top:8px;}
+  .lever:first-of-type{border-top:none; padding-top:2px;}
+  .leverHead{display:flex; align-items:baseline; gap:8px; flex-wrap:wrap;}
+  .leverHead .name{font-size:14.5px; font-weight:800; color:var(--navy);}
+  .leverHead .plain{font-size:11px; color:var(--sub);}
+  .leverHead .val{margin-left:auto; font-size:12.5px; font-weight:700; color:var(--accent);}
+  .lever input[type=range]{width:100%; height:30px; accent-color:var(--navy); cursor:pointer;}
+  .lever .scale{display:flex; justify-content:space-between; font-size:10.5px; color:var(--sub); margin-top:-4px;}
+  .presets{display:flex; flex-wrap:wrap; gap:5px; margin-top:10px;}
+  .presets button{appearance:none; font:inherit; font-size:11.5px; font-weight:700; padding:4px 8px; min-height:30px;
+    border:1.5px solid var(--line); border-radius:999px; background:#fff; color:var(--ink); cursor:pointer;}
+  .presets button:active{border-color:var(--navy); color:var(--navy);}
+  /* 体の状態メーター */
+  .meters{margin-top:2px;}
+  .meter{display:flex; align-items:center; gap:8px; padding:4px 0; border-bottom:1px dotted var(--line);}
+  .meter .mLabel{font-size:12px; font-weight:700; color:var(--navy); min-width:100px;}
+  .meter .dots{letter-spacing:2px; font-size:12px; color:var(--blue);}
+  .meter .dots .off{color:#d5dde4;}
+  .meter .mVal{margin-left:auto; font-size:12.5px; font-weight:700; font-variant-numeric:tabular-nums;}
+  .hint{font-size:12px; color:var(--amber); font-weight:600; margin-top:6px; line-height:1.5;}
+  .hint:empty{display:none;}
+  /* 上級者パネル（1画面の下に置く詳細層） */
+  .below{max-width:1560px; margin:0 auto; padding:0 14px 48px;}
+  details.advanced{margin-top:12px;}
+  details.advanced summary{font-size:15px; font-weight:800; color:var(--navy); cursor:pointer; padding:2px 0 8px;}
+  .advGrid{display:grid; grid-template-columns:1fr 1fr; gap:18px;}
+  @media (max-width:760px){ .advGrid{grid-template-columns:1fr;} }
+  table{border-collapse:collapse; width:100%; font-size:13px;}
+  th,td{border:1px solid var(--line); padding:5px 8px; text-align:left;}
+  th{background:#f2f6fa; color:var(--navy); font-weight:700; white-space:nowrap;}
+  td.num{text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap;}
+  tr.hl td{background:#fdf3e3; font-weight:700;}
+  .adv h3{font-size:13.5px; color:var(--navy); margin:12px 0 6px;}
+  .adv p,.adv li{font-size:12.5px; color:var(--ink); line-height:1.7;}
+  .adv ul{padding-left:18px;}
+  .formula{background:#f7f7f4; border-radius:8px; padding:10px 12px; font-size:12.5px; line-height:1.9;
+    font-variant-numeric:tabular-nums; overflow-x:auto;}
+  .formula b{color:var(--navy);}
+  .note{font-size:12px; color:var(--sub); background:#f7f7f4; border-radius:8px; padding:8px 10px; margin-top:10px; line-height:1.7;}
+  footer{max-width:1560px; margin:0 auto; padding:0 14px 24px; font-size:11.5px; color:var(--sub); line-height:1.7;}
+  /* 中幅: 右カラムを細く */
+  @media (max-width:1180px){
+    .main{grid-template-columns:minmax(0,1fr) 306px;}
+    header.top p{display:none;}
+  }
+  /* 狭幅: 縦積み（通常フローのみ。固定配置は使わない） */
+  @media (max-width:920px){
+    .app{height:auto; min-height:100dvh;}
+    .main{display:flex; flex-direction:column;}
+    .side{display:contents;}
+    .stagePanel{order:1;}
+    .leverPanel{order:2;}
+    .numPanel{order:3;}
+    .pvPanel{order:4;}
+    .bodyPanel{order:5;}
+    #bodySvg{flex:none; height:52dvh;}
+    header.top h1{font-size:17px;}
+    .stageHead .h2sub{display:none;}
+    .causeDesc,.oneline{padding:5px 8px;}
+  }
+  @media (max-width:760px){
+    .causes{grid-template-columns:repeat(3,1fr);}
+  }
+  /* 背の低い画面では縦を詰めて、右カラム（数値・レバー・PVループ）がスクロールなしで収まるようにする */
+  @media (max-height:1000px){
+    header.top{padding:8px 4px 6px;}
+    .causePanel{padding:8px 12px;}
+    .panel{padding:11px 12px;}
+    #pvSvg{height:156px;}
+    .numMain .big{font-size:40px;}
+    .numGrid .cell .v{font-size:19px;}
+    .leverBlock{margin-top:8px;}
+    .pvCap{font-size:11.5px; margin-top:4px;}
+    .presets{margin-top:8px;}
+    .stageHead{margin-bottom:2px;}
+  }
+  @media (max-height:820px){
+    #pvSvg{height:146px;}
+    .numMain .big{font-size:36px;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+<header class="top">
+  <h1>心不全シミュレーター</h1>
+  <p>原因を選ぶと心臓の形が変わります。前負荷・後負荷を変えると、大静脈・右心・肺・左心・大動脈の循環全体と数値がその場で連動します。</p>
+</header>
+
+<section class="panel causePanel">
+  <div class="cpHead"><h2>原因を選ぶ</h2><span style="font-size:11px;color:var(--sub)">タップすると心臓の形そのものが変わります</span></div>
+  <div class="causes" id="causeBtns">
+    <button type="button" data-cause="normal" class="on">正常<small>異常なし</small></button>
+    <button type="button" data-cause="hfref">HFrEF<small>縮む力が弱い</small></button>
+    <button type="button" data-cause="hfmref">HFmrEF<small>縮む力が少し弱い</small></button>
+    <button type="button" data-cause="hfpef">HFpEF<small>壁が厚く硬い</small></button>
+    <button type="button" data-cause="as">大動脈弁狭窄<small>出口の弁が狭い</small></button>
+    <button type="button" data-cause="mr">僧帽弁閉鎖不全<small>弁から逆流する</small></button>
+  </div>
+</section>
+
+<div class="main">
+  <!-- ステージ: 患者の体と循環 -->
+  <section class="panel stagePanel">
+    <div class="stageHead">
+      <h2>患者の体と循環<span class="h2sub">大静脈 → 右心 → 肺 → 左心 → 大動脈 → 体</span></h2>
+      <span class="phasePill" id="phasePill">拡張期：血液を取り込んでいる</span>
+      <div class="beatCtl">
+        <span class="cap">動きの速さ</span>
+        <div class="speeds" id="speedBtns">
+          <button type="button" data-speed="0.25">0.25倍</button>
+          <button type="button" data-speed="0.5">0.5倍</button>
+          <button type="button" data-speed="1" class="on">1倍</button>
+          <button type="button" data-speed="2">2倍</button>
+        </div>
+        <div class="speeds">
+          <button type="button" id="playBtn">止める</button>
+        </div>
+      </div>
+    </div>
+
+    <svg id="bodySvg" viewBox="0 0 720 800" preserveAspectRatio="xMidYMid meet" role="img" aria-label="患者の体の図。大静脈・右心房・右心室・肺・左心房・左心室・大動脈の循環ループ">
+      <defs>
+        <radialGradient id="skinGrad" cx="50%" cy="34%" r="80%">
+          <stop offset="0%" stop-color="#f6e2cc"/>
+          <stop offset="55%" stop-color="#ecc7a4"/>
+          <stop offset="100%" stop-color="#dda276"/>
+        </radialGradient>
+        <radialGradient id="skinShade" cx="50%" cy="50%" r="50%">
+          <stop offset="60%" stop-color="#b57a4e" stop-opacity="0"/>
+          <stop offset="100%" stop-color="#b57a4e" stop-opacity="0.35"/>
+        </radialGradient>
+        <linearGradient id="gownGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#e3edf5"/>
+          <stop offset="100%" stop-color="#aec3d8"/>
+        </linearGradient>
+        <linearGradient id="pantsGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#879cb2"/>
+          <stop offset="100%" stop-color="#5c7089"/>
+        </linearGradient>
+        <radialGradient id="lungGrad" cx="46%" cy="38%" r="78%">
+          <stop offset="0%" stop-color="#f0b3a6"/>
+          <stop offset="100%" stop-color="#bf6d58"/>
+        </radialGradient>
+        <radialGradient id="muscleGrad" cx="42%" cy="38%" r="78%">
+          <stop offset="0%" stop-color="#d1816e"/>
+          <stop offset="55%" stop-color="#b3554a"/>
+          <stop offset="100%" stop-color="#7e322a"/>
+        </radialGradient>
+        <radialGradient id="muscleGradR" cx="45%" cy="40%" r="80%">
+          <stop offset="0%" stop-color="#c27160"/>
+          <stop offset="100%" stop-color="#763931"/>
+        </radialGradient>
+        <radialGradient id="cavityGrad" cx="50%" cy="42%" r="75%">
+          <stop offset="0%" stop-color="#7d332c"/>
+          <stop offset="100%" stop-color="#3d130f"/>
+        </radialGradient>
+        <linearGradient id="leafGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#f4ead2"/>
+          <stop offset="100%" stop-color="#d9bf95"/>
+        </linearGradient>
+        <linearGradient id="aoGrad" x1="0" y1="1" x2="1" y2="0">
+          <stop offset="0%" stop-color="#bb5f4f"/>
+          <stop offset="100%" stop-color="#96423a"/>
+        </linearGradient>
+        <linearGradient id="veinGrad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#87a3cc"/>
+          <stop offset="100%" stop-color="#5d7bab"/>
+        </linearGradient>
+        <filter id="softBlur" x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="6"/>
+        </filter>
+        <clipPath id="lungClipL">
+          <path d="M252,182 C240,236 244,306 264,340 C276,354 302,350 308,324 L310,208 C308,178 264,166 252,182 Z"/>
+        </clipPath>
+        <clipPath id="lungClipR">
+          <path d="M468,182 C480,236 476,306 456,340 C444,354 418,350 412,324 L410,208 C412,178 456,166 468,182 Z"/>
+        </clipPath>
+      </defs>
+
+      <!-- 床の影 -->
+      <ellipse cx="360" cy="772" rx="212" ry="12" fill="#3a2a20" opacity="0.14" filter="url(#softBlur)"/>
+
+      <!-- 腕 -->
+      <path d="M248,146 C222,156 210,205 208,280 C206,350 210,420 218,462 L244,462 C239,400 239,298 248,216 C252,176 254,156 248,146 Z" fill="url(#skinGrad)"/>
+      <path d="M472,146 C498,156 510,205 512,280 C514,350 510,420 502,462 L476,462 C481,400 481,298 472,216 C468,176 466,156 472,146 Z" fill="url(#skinGrad)"/>
+      <ellipse cx="227" cy="472" rx="12" ry="15" fill="url(#skinGrad)"/>
+      <ellipse cx="493" cy="472" rx="12" ry="15" fill="url(#skinGrad)"/>
+
+      <!-- 体幹 -->
+      <path d="M250,150 C280,132 320,126 360,126 C400,126 440,132 470,150 C480,200 484,260 480,330 C476,395 472,430 468,462 L252,462 C248,430 244,395 240,330 C236,260 240,200 250,150 Z" fill="url(#skinGrad)"/>
+      <path d="M250,150 C280,132 320,126 360,126 C400,126 440,132 470,150 C480,200 484,260 480,330 C476,395 472,430 468,462 L252,462 C248,430 244,395 240,330 C236,260 240,200 250,150 Z" fill="url(#skinShade)"/>
+      <ellipse cx="300" cy="205" rx="30" ry="48" fill="#ffffff" opacity="0.10"/>
+      <ellipse cx="424" cy="205" rx="30" ry="48" fill="#ffffff" opacity="0.08"/>
+      <!-- 袖（病衣） -->
+      <path d="M242,138 C220,146 209,170 207,202 L246,210 C248,178 248,152 242,138 Z" fill="url(#gownGrad)"/>
+      <path d="M478,138 C500,146 511,170 513,202 L474,210 C472,178 472,152 478,138 Z" fill="url(#gownGrad)"/>
+      <!-- 腰の掛け物（病衣の下） -->
+      <path d="M242,446 L478,446 L486,516 C426,532 294,532 234,516 Z" fill="url(#gownGrad)"/>
+      <path d="M238,480 C300,494 420,494 482,480" fill="none" stroke="#9db4c9" stroke-width="2" opacity="0.6"/>
+
+      <!-- ズボン -->
+      <path d="M262,512 L356,512 L352,645 L268,645 Z" fill="url(#pantsGrad)"/>
+      <path d="M364,512 L458,512 L452,645 L368,645 Z" fill="url(#pantsGrad)"/>
+      <!-- 下腿 -->
+      <path d="M272,645 C268,675 268,700 272,722 L348,722 C352,700 352,675 348,645 Z" fill="url(#skinGrad)"/>
+      <path d="M372,645 C368,675 368,700 372,722 L448,722 C452,700 452,675 448,645 Z" fill="url(#skinGrad)"/>
+      <!-- 浮腫の下腿（広がった形を重ねる） -->
+      <g id="edemaLegs" opacity="0">
+        <path d="M260,645 C250,678 250,702 260,724 L360,724 C370,702 370,678 360,645 Z" fill="#eec9ae"/>
+        <path d="M362,645 C352,678 352,702 362,724 L458,724 C468,702 468,678 458,645 Z" fill="#eec9ae"/>
+      </g>
+      <!-- 足 -->
+      <path d="M268,722 L352,722 L360,738 C330,748 288,746 266,738 Z" fill="url(#skinGrad)"/>
+      <path d="M368,722 L452,722 L454,738 C444,748 398,746 366,738 Z" fill="url(#skinGrad)"/>
+
+      <!-- 首と頭 -->
+      <path d="M332,96 L388,96 L384,138 C374,148 346,148 336,138 Z" fill="#e7c3a5"/>
+      <path id="jugular" d="M322,64 C318,80 318,98 322,112" fill="none" stroke="#4a6fa5" stroke-width="2.5" opacity="0.35" stroke-linecap="round"/>
+      <ellipse cx="316" cy="66" rx="6" ry="10" fill="url(#skinGrad)"/>
+      <ellipse cx="404" cy="66" rx="6" ry="10" fill="url(#skinGrad)"/>
+      <ellipse cx="360" cy="62" rx="44" ry="52" fill="url(#skinGrad)"/>
+      <ellipse cx="360" cy="103" rx="16" ry="5" fill="#d9b28f" opacity="0.55"/>
+      <path d="M315,64 C310,18 334,6 360,6 C386,6 410,18 405,64 C398,36 386,24 360,24 C334,24 322,36 315,64 Z" fill="#77644e"/>
+
+      <!-- 肺（水位はうっ血で上がる） -->
+      <g clip-path="url(#lungClipL)">
+        <rect x="232" y="158" width="92" height="192" fill="url(#lungGrad)"/>
+        <rect id="lungTintL" x="232" y="158" width="92" height="192" fill="#7a4a52" opacity="0"/>
+        <rect id="lungFluidL" x="232" y="344" width="92" height="0" fill="#5b84c4" opacity="0.6"/>
+      </g>
+      <g clip-path="url(#lungClipR)">
+        <rect x="396" y="158" width="92" height="192" fill="url(#lungGrad)"/>
+        <rect id="lungTintR" x="396" y="158" width="92" height="192" fill="#7a4a52" opacity="0"/>
+        <rect id="lungFluidR" x="396" y="344" width="92" height="0" fill="#5b84c4" opacity="0.6"/>
+      </g>
+      <path d="M252,182 C240,236 244,306 264,340 C276,354 302,350 308,324 L310,208 C308,178 264,166 252,182 Z" fill="none" stroke="#a85a50" stroke-width="1.6"/>
+      <path d="M468,182 C480,236 476,306 456,340 C444,354 418,350 412,324 L410,208 C412,178 456,166 468,182 Z" fill="none" stroke="#a85a50" stroke-width="1.6"/>
+
+      <!-- ===== 胸の血管（心臓より先に描き、接続部を心臓の下に隠す） ===== -->
+      <!-- 上大静脈 -->
+      <path d="M356,110 C355,148 342,186 320,218" fill="none" stroke="#46598a" stroke-width="15" stroke-linecap="round" id="svcWall"/>
+      <path d="M356,110 C355,148 342,186 320,218" fill="none" stroke="url(#veinGrad)" stroke-width="10" stroke-linecap="round" id="svcLumen"/>
+      <path d="M356,110 C355,148 342,186 320,218" fill="none" stroke="none" id="svcPath"/>
+      <!-- 下大静脈 -->
+      <path d="M380,510 C372,430 350,344 324,274" fill="none" stroke="#46598a" stroke-width="15" stroke-linecap="round" id="ivcWall"/>
+      <path d="M380,510 C372,430 350,344 324,274" fill="none" stroke="url(#veinGrad)" stroke-width="10" stroke-linecap="round" id="ivcLumen"/>
+      <path d="M380,510 C372,430 350,344 324,274" fill="none" stroke="none" id="ivcPath"/>
+      <!-- 大動脈（弓部の先→下行→骨盤） -->
+      <path d="M470,214 C466,280 452,360 446,430 C443,465 444,488 446,508" fill="none" stroke="#8f3a32" stroke-width="21" stroke-linecap="round" id="aoWallB"/>
+      <path d="M470,214 C466,280 452,360 446,430 C443,465 444,488 446,508" fill="none" stroke="#c05a48" stroke-width="14" stroke-linecap="round" id="aoLumenB"/>
+      <path d="M470,214 C466,280 452,360 446,430 C443,465 444,488 446,508" fill="none" stroke="none" id="aoPathB"/>
+      <!-- 肺動脈（右心室→肺） -->
+      <path d="M350,266 C332,246 306,230 282,222" fill="none" stroke="#5d5480" stroke-width="12" stroke-linecap="round"/>
+      <path d="M350,266 C332,246 306,230 282,222" fill="none" stroke="#8d81b8" stroke-width="7.5" stroke-linecap="round" id="paLumenR"/>
+      <path d="M350,266 C332,246 306,230 282,222" fill="none" stroke="none" id="paPathR"/>
+      <path d="M356,264 C384,240 410,226 436,218" fill="none" stroke="#5d5480" stroke-width="12" stroke-linecap="round"/>
+      <path d="M356,264 C384,240 410,226 436,218" fill="none" stroke="#8d81b8" stroke-width="7.5" stroke-linecap="round" id="paLumenL"/>
+      <path d="M356,264 C384,240 410,226 436,218" fill="none" stroke="none" id="paPathL"/>
+      <!-- 肺静脈（肺→左心房） -->
+      <path d="M296,228 C318,244 340,254 358,260" fill="none" stroke="#96423a" stroke-width="10" stroke-linecap="round"/>
+      <path d="M296,228 C318,244 340,254 358,260" fill="none" stroke="#cf7a63" stroke-width="6" stroke-linecap="round"/>
+      <path d="M296,228 C318,244 340,254 358,260" fill="none" stroke="none" id="pvPathR"/>
+      <path d="M424,228 C402,244 384,254 372,261" fill="none" stroke="#96423a" stroke-width="10" stroke-linecap="round"/>
+      <path d="M424,228 C402,244 384,254 372,261" fill="none" stroke="#cf7a63" stroke-width="6" stroke-linecap="round"/>
+      <path d="M424,228 C402,244 384,254 372,261" fill="none" stroke="none" id="pvPathL"/>
+
+      <!-- ===== 心臓（v2の幾何モデルを体の位置に組み込む。v3より拡大） ===== -->
+      <g id="heartG" transform="translate(227,153) scale(0.56)">
+        <!-- 大動脈（壁と内腔） -->
+        <path id="aoWall" d="M291,224 C301,174 320,130 356,106 C384,88 416,90 434,108" fill="none" stroke="url(#aoGrad)" stroke-width="37" stroke-linecap="round"/>
+        <path id="aoLumen" d="M291,224 C301,174 320,130 356,106 C384,88 416,90 434,108" fill="none" stroke="#571f1b" stroke-width="25" stroke-linecap="round"/>
+        <path id="aoPath" d="M291,224 C301,174 320,130 356,106 C384,88 416,90 434,108" fill="none" stroke="none"/>
+        <!-- ASの噴流（狭い弁口を抜ける細い流れ） -->
+        <polygon id="asJet" points="288,220 298,220 326,148 310,142" fill="#f2a98f" opacity="0"/>
+        <!-- 右心房 -->
+        <ellipse id="raOuter" cx="160" cy="178" rx="32" ry="28" fill="url(#muscleGradR)" stroke="rgba(70,25,20,0.4)" stroke-width="1.2"/>
+        <ellipse id="raCav" cx="160" cy="178" rx="24" ry="20" fill="url(#cavityGrad)"/>
+        <rect id="svcStub" x="150" y="118" width="20" height="36" rx="8" fill="url(#muscleGradR)"/>
+        <rect id="svcStubIn" x="154" y="120" width="12" height="32" rx="6" fill="#4c2420"/>
+        <!-- 右心室 -->
+        <ellipse id="rvOuter" cx="200" cy="262" rx="37" ry="68" fill="url(#muscleGradR)" transform="rotate(6 200 262)" stroke="rgba(70,25,20,0.4)" stroke-width="1.2"/>
+        <ellipse id="rvCav" cx="198" cy="262" rx="21" ry="52" fill="url(#cavityGrad)" transform="rotate(6 198 262)"/>
+        <!-- 左心房 -->
+        <ellipse id="laOuter" cx="240" cy="190" rx="48" ry="40" fill="url(#muscleGrad)" stroke="rgba(70,25,20,0.4)" stroke-width="1.2"/>
+        <ellipse id="laCav" cx="240" cy="190" rx="41" ry="33" fill="url(#cavityGrad)"/>
+        <!-- 左心室 -->
+        <ellipse id="lvOuter" cx="252" cy="262" rx="45" ry="63" fill="url(#muscleGrad)" stroke="rgba(70,25,20,0.45)" stroke-width="1.5"/>
+        <ellipse id="lvSheen" cx="238" cy="238" rx="26" ry="40" fill="#ffffff" opacity="0.10"/>
+        <ellipse id="lvCav" cx="252" cy="262" rx="34" ry="52" fill="url(#cavityGrad)" stroke="rgba(30,8,6,0.5)" stroke-width="1.2"/>
+        <!-- 左室流出路 -->
+        <ellipse cx="288" cy="228" rx="17" ry="23" fill="url(#muscleGrad)" transform="rotate(-18 288 228)"/>
+        <ellipse cx="288" cy="228" rx="10.5" ry="17" fill="url(#cavityGrad)" transform="rotate(-18 288 228)"/>
+        <!-- MRの逆流ジェット（僧帽弁のすき間から左心房へ広がる扇） -->
+        <polygon id="mrJet" points="250,240 254,240 248,210 256,210" fill="#9a86e6" opacity="0"/>
+        <!-- 腱索 -->
+        <g stroke="#e6d3ac" stroke-width="1.4" opacity="0.55">
+          <line id="chord1" x1="240" y1="222" x2="238" y2="290"/>
+          <line id="chord2" x1="264" y1="222" x2="268" y2="288"/>
+        </g>
+        <!-- 僧帽弁・大動脈弁 -->
+        <path id="mvLeaf1" fill="url(#leafGrad)" stroke="#a68d5f" stroke-width="1.2"/>
+        <path id="mvLeaf2" fill="url(#leafGrad)" stroke="#a68d5f" stroke-width="1.2"/>
+        <path id="avLeaf1" fill="url(#leafGrad)" stroke="#a68d5f" stroke-width="1.2"/>
+        <path id="avLeaf2" fill="url(#leafGrad)" stroke="#a68d5f" stroke-width="1.2"/>
+        <!-- ASの石灰化（弁尖の結節） -->
+        <g id="avCalc" style="display:none">
+          <circle id="avCalc1" r="3.4" fill="#efe0ae" stroke="#b3923f" stroke-width="1"/>
+          <circle id="avCalc2" r="3.0" fill="#efe0ae" stroke="#b3923f" stroke-width="1"/>
+          <circle id="avCalc3" r="2.6" fill="#e6d194" stroke="#b3923f" stroke-width="1"/>
+        </g>
+        <!-- 心臓内の血流の粒 -->
+        <g id="particles"></g>
+      </g>
+
+      <!-- ===== 脚の血管 ===== -->
+      <path d="M446,508 C400,575 345,645 314,700" fill="none" stroke="#96423a" stroke-width="7" stroke-linecap="round" opacity="0.75"/>
+      <path d="M446,508 C400,575 345,645 314,700" fill="none" stroke="#c05a48" stroke-width="4.5" stroke-linecap="round" id="lalLumen"/>
+      <path d="M446,508 C400,575 345,645 314,700" fill="none" stroke="none" id="lalPath"/>
+      <path d="M446,508 C448,580 440,645 424,700" fill="none" stroke="#96423a" stroke-width="7" stroke-linecap="round" opacity="0.75"/>
+      <path d="M446,508 C448,580 440,645 424,700" fill="none" stroke="#c05a48" stroke-width="4.5" stroke-linecap="round" id="larLumen"/>
+      <path d="M446,508 C448,580 440,645 424,700" fill="none" stroke="none" id="larPath"/>
+      <path d="M326,700 C340,630 372,560 402,514" fill="none" stroke="#4a5f8f" stroke-width="8" stroke-linecap="round" opacity="0.8"/>
+      <path d="M326,700 C340,630 372,560 402,514" fill="none" stroke="#7d97c4" stroke-width="5" stroke-linecap="round" id="lvlLumen"/>
+      <path d="M326,700 C340,630 372,560 402,514" fill="none" stroke="none" id="lvlPath"/>
+      <path d="M424,700 C428,625 424,560 414,514" fill="none" stroke="#4a5f8f" stroke-width="8" stroke-linecap="round" opacity="0.8"/>
+      <path d="M424,700 C428,625 424,560 414,514" fill="none" stroke="#7d97c4" stroke-width="5" stroke-linecap="round" id="lvrLumen"/>
+      <path d="M424,700 C428,625 424,560 414,514" fill="none" stroke="none" id="lvrPath"/>
+
+      <!-- 体全体の血流の粒 -->
+      <g id="bodyParticles"></g>
+
+      <!-- ラベル -->
+      <g font-size="13.5" font-weight="700" fill="#123a5f">
+        <text x="202" y="118" text-anchor="end">上大静脈</text>
+        <line x1="206" y1="114" x2="332" y2="138" stroke="#55636f" stroke-width="1"/>
+        <text x="202" y="196" text-anchor="end">肺</text>
+        <line x1="206" y1="192" x2="248" y2="210" stroke="#55636f" stroke-width="1"/>
+        <text x="202" y="260" text-anchor="end">右心房</text>
+        <line x1="206" y1="256" x2="298" y2="252" stroke="#55636f" stroke-width="1"/>
+        <text x="202" y="332" text-anchor="end">右心室</text>
+        <line x1="206" y1="328" x2="320" y2="304" stroke="#55636f" stroke-width="1"/>
+        <text x="202" y="442" text-anchor="end">下大静脈</text>
+        <line x1="206" y1="438" x2="352" y2="420" stroke="#55636f" stroke-width="1"/>
+        <text x="518" y="118">大動脈</text>
+        <line x1="514" y1="114" x2="455" y2="198" stroke="#55636f" stroke-width="1"/>
+        <text x="518" y="196">肺</text>
+        <line x1="514" y1="192" x2="472" y2="210" stroke="#55636f" stroke-width="1"/>
+        <text x="518" y="258">左心房</text>
+        <line x1="514" y1="254" x2="394" y2="260" stroke="#55636f" stroke-width="1"/>
+        <text x="518" y="322">左心室</text>
+        <line x1="514" y1="318" x2="396" y2="302" stroke="#55636f" stroke-width="1"/>
+      </g>
+      <!-- 原因の呼び出し -->
+      <g id="callout" style="display:none">
+        <line id="calloutLine" stroke="#8a97a3" stroke-width="1.2"/>
+        <rect id="calloutBox" rx="999" height="24" fill="#c2496b"/>
+        <text id="calloutText" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle"></text>
+      </g>
+    </svg>
+
+    <div class="stageCap">
+      <p class="causeDesc" id="causeDesc"></p>
+      <p class="oneline" id="heartLine"></p>
+    </div>
+  </section>
+
+  <!-- 右カラム: 数値・レバー・PVループ・体の状態 -->
+  <div class="side">
+    <section class="panel numPanel">
+      <h2>いまの数値</h2>
+      <div class="efRow">
+        <div class="efBox">
+          <div class="efLabel">EF（送り出す割合）</div>
+          <div class="efVal"><span id="efVal">–</span><small>%</small></div>
+          <div class="efClass" id="efClass"></div>
+        </div>
+        <div class="miniNums">
+          <div class="row"><span class="k">前方拍出量（体へ）</span><span class="v" id="svVal">–</span></div>
+          <div class="row"><span class="k">心拍出量</span><span class="v" id="coVal">–</span></div>
+          <div class="row"><span class="k">心拍数</span><span class="v" id="hrVal">–</span></div>
+          <div class="row"><span class="k">血圧</span><span class="v" id="bpVal">–</span></div>
+        </div>
+      </div>
+      <div class="numChips">
+        <div class="chip"><div class="k">EDV（取り込む量）</div><div class="v"><span id="edvVal">–</span><small> mL</small></div></div>
+        <div class="chip"><div class="k">ESV（残る量）</div><div class="v"><span id="esvVal">–</span><small> mL</small></div></div>
+        <div class="chip"><div class="k">左房圧の目安</div><div class="v"><span id="lapVal">–</span><small> mmHg</small></div></div>
+      </div>
+    </section>
+
+    <section class="panel leverPanel">
+      <h2>負荷を変える<span class="h2sub">図と数値がその場で変わります</span></h2>
+      <div class="lever">
+        <div class="leverHead"><span class="name">前負荷</span><span class="plain">入ってくる血液の量（輸液・塩分）</span><span class="val" id="volVal"></span></div>
+        <input type="range" id="volSlider" min="0" max="100" step="1" value="50" aria-label="前負荷（入ってくる血液の量）">
+        <div class="scale"><span>少ない</span><span>ふつう</span><span>多い</span></div>
+      </div>
+      <div class="lever">
+        <div class="leverHead"><span class="name">後負荷</span><span class="plain">押し出すときの血管の締まり（血圧）</span><span class="val" id="afterVal"></span></div>
+        <input type="range" id="afterSlider" min="0" max="100" step="1" value="50" aria-label="後負荷（押し出すときの血管の締まり）">
+        <div class="scale"><span>血圧が低い</span><span>ふつう</span><span>血圧が高い</span></div>
+      </div>
+      <div class="presets">
+        <button type="button" data-preset="salt">塩分をとりすぎた</button>
+        <button type="button" data-preset="fluid">輸液が多い</button>
+        <button type="button" data-preset="bpup">血圧が上がった</button>
+        <button type="button" data-preset="diuretic">利尿薬で水を抜いた</button>
+        <button type="button" data-preset="reset">元に戻す</button>
+      </div>
+    </section>
+
+    <section class="panel pvPanel">
+      <h3>圧-容積ループ<span>心臓と連動</span></h3>
+      <svg id="pvSvg" viewBox="0 0 360 300" role="img" aria-label="左室の圧-容積ループ">
+        <g id="pvGrid"></g>
+        <path id="pvEdpvr" fill="none" stroke="#1f7a5c" stroke-width="1.6" stroke-dasharray="5 4"/>
+        <line id="pvEspvr" stroke="#b97a1c" stroke-width="1.6" stroke-dasharray="5 4"/>
+        <path id="pvLoop" fill="rgba(91,132,196,0.13)" stroke="#2f5d8a" stroke-width="2.4"/>
+        <line id="pvSvArrow" stroke="#d6455a" stroke-width="2"/>
+        <circle id="pvDotEdv" r="4.5" fill="#2f5d8a"/>
+        <circle id="pvDotEsv" r="4.5" fill="#2f5d8a"/>
+        <circle id="pvDot" r="6" fill="#d6455a" stroke="#fff" stroke-width="2"/>
+        <g font-size="10.5" fill="#55636f">
+          <text id="pvLblEdv" text-anchor="middle" font-size="12"></text>
+          <text id="pvLblEsv" text-anchor="middle" font-size="12"></text>
+          <text id="pvLblSv" text-anchor="middle" fill="#d6455a" font-weight="700" font-size="12"></text>
+          <text x="352" y="292" text-anchor="end">容積 mL</text>
+          <text x="10" y="16">圧 mmHg</text>
+          <text id="pvLblEspvr" fill="#b97a1c" font-weight="700"></text>
+          <text id="pvLblEdpvr" fill="#1f7a5c" font-weight="700"></text>
+        </g>
+      </svg>
+    </section>
+
+    <section class="panel bodyPanel">
+      <h2>体の状態<span class="h2sub">肺と足に水がたまるか（体の図にも出ます）</span></h2>
+      <div class="meters">
+        <div class="meter"><span class="mLabel">肺の水（うっ血）</span><span class="dots" id="congDots"></span><span class="mVal" id="congVal"></span></div>
+        <div class="meter"><span class="mLabel">足のむくみ</span><span class="dots" id="edemaDots"></span><span class="mVal" id="edemaVal"></span></div>
+        <div class="meter"><span class="mLabel">体重の変化の目安</span><span class="mVal" id="wtVal"></span></div>
+      </div>
+      <p class="oneline" id="statusLine" style="background:#f2f6fa;border-left-color:var(--navy)"></p>
+      <p class="hint" id="hintLine"></p>
+    </section>
+  </div>
+</div>
+</div>
+
+<div class="below">
+<details class="panel advanced" id="advanced">
+  <summary>数値と根拠（上級者向け）</summary>
+  <div class="adv">
+    <div class="advGrid">
+      <div>
+        <h3>いまの数値（モデル計算の目安）</h3>
+        <table id="advTable"></table>
+        <p class="note">容積・圧・心拍出量は、仕組みを理解するためのモデル計算の目安です。実患者の測定値ではありません。ただし数値はすべて下の計算式から算出しており、原因やレバーを変えると式どおりに連動します。</p>
+        <h3>計算式（いまの値で計算）</h3>
+        <div class="formula" id="formulaBox"></div>
+      </div>
+      <div>
+        <h3>EFによる心不全の分類（2025年改訂版 心不全診療ガイドライン）</h3>
+        <table>
+          <tr><th>分類</th><th>LVEF</th><th>内容</th></tr>
+          <tr id="clsHFrEF"><td>HFrEF</td><td class="num">≦40%</td><td>EFの低下した心不全</td></tr>
+          <tr id="clsHFmrEF"><td>HFmrEF</td><td class="num">41〜49%</td><td>EFの軽度低下した心不全</td></tr>
+          <tr id="clsHFpEF"><td>HFpEF</td><td class="num">≧50%</td><td>EFの保たれた心不全</td></tr>
+        </table>
+        <h3>弁膜症の重症度の目安</h3>
+        <ul>
+          <li>重症の大動脈弁狭窄: 平均圧較差 ≧40 mmHg、弁口面積 ≦1.0 cm²、最大血流速度 ≧4.0 m/s（2020 ACC/AHA 弁膜症ガイドライン）。このシミュレーターのASは弁口面積0.65 cm²で、Gorlinの式から平均圧較差を計算します。絵では弁尖を厚く・白く（石灰化）描き、開きを大きく制限し、細い噴流で表現しています。</li>
+          <li>重症の僧帽弁閉鎖不全（一次性）: 逆流率 ≧50%、有効逆流口面積 ≧0.40 cm²、逆流量 ≧60 mL（ASE 2017勧告）。このシミュレーターのMRは逆流率 約38%（後負荷で変動）で、中等度から重症の手前にあたります。絵では弁尖のすき間と、左心房へ広がる逆流ジェットで表現しています。</li>
+        </ul>
+        <h3>肺うっ血の圧の目安</h3>
+        <ul>
+          <li>肺動脈楔入圧の正常はおよそ 6〜12 mmHg。18 mmHg 以上が肺うっ血の目安です（Forrester分類）。このシミュレーターでは左房圧を楔入圧の目安として表示しています。</li>
+        </ul>
+        <h3>モデルの考え方</h3>
+        <ul>
+          <li>拡張末期容積（EDV）は、前負荷による容積負荷を心室の拡張しやすさ（EDPVR: 拡張末期圧-容積関係）で受ける形で決めます。硬い心室では容積があまり増えず、圧が大きく上がります。</li>
+          <li>1回拍出量は、心室の収縮力（Emax）と動脈側の負荷（Ea: 動脈エラスタンス）のつり合い（心室-動脈カップリング）で決めます。後負荷が上がると収縮末期容積が増えて拍出量が減り、収縮力の弱い心室ほど影響が大きくなります。</li>
+          <li>心臓の絵は、左室を楕円体として容積から内腔の大きさを求め、心筋の量（断面積）を一定に保って壁の厚さを計算しています。収縮期に壁が厚くなるのは、この計算の結果です。</li>
+          <li>後負荷レバーと Ea（動脈エラスタンス）の対応は、正常の安静時（Ea ≒ 1.5、Kelly らの実測）から重症高血圧（Ea ≒ 2.7）までの範囲に取りました。HFpEF では動脈側も硬くなっている（心室-動脈スティフネス、Kawaguchi ら）ため、原因ごとに動脈の硬さの分を上乗せしています。また、容積が減ったときの血管収縮・増えたときの血管拡張という血管トーヌスの代償と、後負荷上昇への収縮力の代償（Anrep効果、収縮予備能の小さい心臓では弱い）、拍出量・血圧低下への心拍数の代償を入れています。</li>
+          <li>数値の目安について: 全原因×前負荷・後負荷の代表条件で、出力値が文献の実測レンジ（標準値・心不全のうっ血時の圧・急性心不全の血圧分布など）に入ることを照合しています。ただし代償機構は単純化しているため、両方のレバーを同時に最大・最小にした極端な条件では、悪性高血圧域やショック域に相当する値になることがあります。また EF は負荷条件で変わる量なので、後負荷を大きく上げると正常な心臓でも一時的に下がって表示されます。</li>
+          <li>右心と静脈の描画は定性的な対応付けです: 静脈を流れる粒の量・速さ・太さは前負荷と右房圧の目安に、大静脈・頸静脈の張りと右心房の張りは右房圧に対応付けています。いずれも実測値ではなく、仕組みを示す模式表現です。</li>
+          <li>大動脈の描画も定性的な対応付けです: 後負荷（Ea）が上がると、内腔が細くなるだけでなく、壁が厚くなり、拍動に合わせた膨らみ（血管のしなり＝コンプライアンス）が小さくなります。高血圧で動脈壁が肥厚し、血管が硬くなる変化の模式表現です。</li>
+          <li><b>見た目の変化は、数値の変化を初見でも読み取れるよう、実際より強調して描いています。</b>血管の太さ・流量・張りの写像は誇張を含みますが、数値そのものはすべて計算式どおりで、誇張はしていません。</li>
+        </ul>
+      </div>
+    </div>
+    <h3>出典</h3>
+    <ul>
+      <li>日本循環器学会／日本心不全学会. 2025年改訂版 心不全診療ガイドライン.（EF分類）</li>
+      <li>日本循環器学会. 2020年改訂版 弁膜症治療のガイドライン.（弁膜症の重症度評価）</li>
+      <li>Otto CM, et al. 2020 ACC/AHA Guideline for the Management of Patients With Valvular Heart Disease. Circulation. 2021;143:e72–e227.（重症ASの基準）</li>
+      <li>Zoghbi WA, et al. Recommendations for Noninvasive Evaluation of Native Valvular Regurgitation. J Am Soc Echocardiogr. 2017;30(4):303–371.（MRの定量評価）</li>
+      <li>Forrester JS, Diamond G, Chatterjee K, Swan HJC. Medical therapy of acute myocardial infarction by application of hemodynamic subsets. N Engl J Med. 1976;295:1356–1362, 1404–1413.（Forrester分類、楔入圧18 mmHg）</li>
+      <li>Sunagawa K, Maughan WL, Burkhoff D, Sagawa K. Left ventricular interaction with arterial load studied in isolated canine ventricle. Am J Physiol. 1983;245:H773–H780.（心室-動脈カップリング、Ea/Emax）</li>
+      <li>Klotz S, Hay I, Dickstein ML, et al. Single-beat estimation of end-diastolic pressure-volume relationship: a novel method with potential for noninvasive application. Am J Physiol Heart Circ Physiol. 2006;291:H403–H412.（EDPVRの指数関数形）</li>
+      <li>Gorlin R, Gorlin SG. Hydraulic formula for calculation of the area of the stenotic mitral valve, other cardiac valves, and central circulatory shunts. Am Heart J. 1951;41:1–29.（弁口面積と圧較差の関係）</li>
+    </ul>
+  </div>
+</details>
+</div>
+
+<footer>
+  心臓の図は、容積の計算に合わせて内腔と壁の形を毎フレーム計算して描く断面モデルです。画像の拡大縮小では表現していません。静脈・右心の張りや粒の流れ、大動脈の壁の厚さとしなりは、前負荷・後負荷・右房圧への定性的な対応付けによる模式表現で、変化が読み取れるよう実際より強調しています（数値自体は計算式どおりです）。<br>
+  出典: 2025年改訂版 心不全診療ガイドライン（日本循環器学会／日本心不全学会）ほか。詳細は「数値と根拠（上級者向け）」に記載。
+</footer>
+
+<script>
+(function(){
+"use strict";
+var clamp=function(x,a,b){return Math.min(b,Math.max(a,x));};
+var $=function(id){return document.getElementById(id);};
+function setW(id, v){ var e=$(id); if(e) e.setAttribute("stroke-width", (+v).toFixed(1)); }
+
+/* ============ 計算モデル（骨格は v2/v3 と同じ。v4 で文献レンジに照らして再調整） ============ */
+var CAUSES={
+  normal:{label:"正常", Emax:2.2, V0:5, edvRef:125, accept:1.00, Vu:30, k:0.020, P0:2.0, wallArea:3400, hrBase:68, rightLoad:0.0, eaOff:0.0,
+    desc:"異常のない心臓です。縮む力も、広がりやすさも正常です。レバーやボタンを押すと、大静脈の流れ・右心の張り・肺の水・数値がその場でどう動くか見てください。"},
+  hfref:{label:"HFrEF", Emax:0.80, V0:30, edvRef:202, accept:1.00, Vu:90, k:0.019, P0:2.0, wallArea:3300, hrBase:78, rightLoad:3.0, eaOff:0.2,
+    desc:"縮む力（収縮力）が弱くなり、心臓が大きく広がった状態です。内腔が広がるぶん壁は薄めになります。1回に送り出す割合（EF）が下がり、血圧の上昇に弱く、後負荷が上がると送り出す量が大きく減ります。",
+    callout:{text:"内腔が広がり、壁は薄め", x:368, y:428, tx:362, ty:348}},
+  hfmref:{label:"HFmrEF", Emax:1.3, V0:15, edvRef:166, accept:1.00, Vu:60, k:0.020, P0:2.0, wallArea:3400, hrBase:74, rightLoad:1.5, eaOff:0.0,
+    desc:"縮む力が少し弱くなった状態です。EFは41〜49%の範囲に入ります。",
+    callout:{text:"内腔がやや広い", x:368, y:428, tx:364, ty:344}},
+  hfpef:{label:"HFpEF", Emax:2.5, V0:-5, edvRef:95, accept:0.50, Vu:55, k:0.050, P0:2.0, wallArea:4900, hrBase:70, rightLoad:0.5, eaOff:0.4,
+    desc:"縮む力は保たれていますが、壁が実際に厚く硬くなり、広がりにくい状態です。問題は「縮む力」ではなく「広がりにくさ」で、血液を取り込むときに圧が上がりやすく、水分が少し増えただけでも肺に水がたまりやすくなります。",
+    callout:{text:"壁が厚く硬い", x:368, y:428, tx:388, ty:296}},
+  as:{label:"大動脈弁狭窄", Emax:2.9, V0:0, edvRef:103, accept:0.55, Vu:40, k:0.034, P0:2.0, wallArea:5000, hrBase:70, rightLoad:0.5, eaOff:0.15, ava:0.65, et:0.28,
+    desc:"心臓の出口にある大動脈弁が狭くなった状態です（重症の狭窄）。弁尖が厚く白く硬くなり（石灰化）、開ききりません。左心室は高い圧で押し出さなければならず、その負担で壁が厚くなります。",
+    callout:{text:"弁口が狭い（重症）", x:580, y:222, tx:402, ty:270}},
+  mr:{label:"僧帽弁閉鎖不全", Emax:1.6, V0:12, edvRef:167, accept:1.00, Vu:55, k:0.016, P0:2.0, wallArea:3600, hrBase:74, rightLoad:1.5, eaOff:0.0, rf0:0.38,
+    desc:"左心室と左心房の間の僧帽弁が閉じきらず、縮むたびに血液の一部が左心房へ逆流する状態です。弁の先が合わず、すき間が残ります。EF（全体の割合）は保たれて見えても、前へ進む血液は減り、左心房が大きくなります。",
+    callout:{text:"閉じきらず逆流", x:148, y:398, tx:356, ty:288}}
+};
+
+function edpvr(c, V){ return c.P0*(Math.exp(c.k*(V-c.Vu))-1); }
+
+/* 後負荷レバー → Ea（動脈エラスタンス）。中央 1.5 は正常の安静時（SV 71 mL・SBP 119 と整合する点）。
+   範囲 0.9〜2.7 は、血管拡張状態から重症高血圧までの実測レンジに対応する（v4 で文献照合のうえ再調整） */
+function eaOf(after){
+  return after<=50 ? 1.5 - (50-after)*0.012 : 1.5 + (after-50)*0.024;
+}
+
+function compute(causeKey, vol, after){
+  var c=CAUSES[causeKey];
+  var volF=(vol-50)/50;
+  var dV=volF*35;
+  var EDV=clamp(c.edvRef + dV*c.accept, 50, 300);
+  var LVEDP=edpvr(c, EDV);
+  var Ea=eaOf(after);
+  /* 実効Ea: 原因ごとの動脈の硬さ（HFpEF等の動脈スティフネス）と、容積状態への血管トーヌスの代償を入れる */
+  var EaU=(Ea + (c.eaOff||0)) * (1 - 0.10*volF);
+  /* Anrep効果: 後負荷の上昇に対して収縮力が代償的に上がる（収縮予備能の小さい心臓では弱い） */
+  var EmaxU=c.Emax * (1 + 0.20*clamp((Ea-1.5)/1.3, 0, 1) * clamp(c.Emax/2.2, 0.3, 1));
+  var rf = c.rf0 ? clamp(c.rf0 + 0.22*(Ea-1.5), 0.15, 0.60) : 0;
+  var EaEff = c.rf0 ? EaU*(1-rf) + 0.15*rf : EaU;
+  var SV, grad=0;
+  if(c.ava){
+    SV=EmaxU*(EDV-c.V0)/(EmaxU+EaU);
+    for(var i=0;i<8;i++){
+      grad=Math.pow((SV/c.et)/(44.3*c.ava), 2);
+      SV=(EmaxU*(EDV-c.V0) - grad)/(EmaxU+EaU);
+      if(SV<5) SV=5;
+    }
+    grad=Math.pow((SV/c.et)/(44.3*c.ava), 2);
+  }else{
+    SV=EmaxU*(EDV-c.V0)/(EmaxU+EaEff);
+  }
+  var ESV=EDV-SV;
+  var regVol=SV*rf, SVfwd=SV*(1-rf);
+  var ESP=EaU*SVfwd;
+  var SBP=Math.round(ESP/0.9);
+  var DBP=Math.round(SBP*0.62);
+  var EF=SV/EDV*100;
+  var LAP=clamp(LVEDP + regVol*0.15, 3, 48);
+  /* 心拍数: 拍出量の低下と血圧の低下に代償応答する */
+  var HR=clamp(Math.round(c.hrBase + Math.max(0,(62-SVfwd))*0.5 + Math.max(0,(100-SBP))*0.4 + (volF<-0.8?6:0)), 55, 120);
+  var CO=SVfwd*HR/1000;
+  /* 右房圧: 前負荷・右心負荷・左房圧（肺うっ血の波及）から見積もる。うっ血時は 10〜20 のレンジに入る */
+  var RAP=clamp(1.0 + (volF+1)*3.0 + c.rightLoad*1.6 + Math.max(0, LAP-15)*0.25, 1, 24);
+  var LAPd=Math.round(LAP), RAPd=Math.round(RAP);
+  var cong = LAPd<12?0 : LAPd<18?1 : LAPd<25?2 : 3;
+  var edema = RAPd<6?0 : RAPd<10?1 : RAPd<14?2 : 3;
+  var dWeight = volF<0 ? volF*2 : volF*4;
+  var LVSP = c.ava ? SBP + Math.round(grad) : null;
+  return {EDV:EDV, ESV:ESV, SVtot:SV, SVfwd:SVfwd, regVol:regVol, rf:rf, EF:EF,
+          Ea:Ea, EaU:EaU, EmaxU:EmaxU, EaEff:EaEff, ESP:ESP, SBP:SBP, DBP:DBP, LVEDP:LVEDP, LAP:LAP, RAP:RAP,
+          HR:HR, CO:CO, cong:cong, edema:edema, dWeight:dWeight,
+          grad:grad, LVSP:LVSP, volF:volF, dV:dV, Popen:DBP};
+}
+
+/* ============ 状態と要素 ============ */
+var state={cause:"normal", vol:50, after:50, speed:1, playing:true};
+var cur=compute(state.cause, state.vol, state.after);
+var els={desc:$("causeDesc"), vol:$("volSlider"), after:$("afterSlider"),
+  volVal:$("volVal"), afterVal:$("afterVal"),
+  ef:$("efVal"), efClass:$("efClass"), sv:$("svVal"), co:$("coVal"), hr:$("hrVal"), bp:$("bpVal"),
+  edv:$("edvVal"), esv:$("esvVal"), lap:$("lapVal"),
+  heartLine:$("heartLine"), status:$("statusLine"), hint:$("hintLine"),
+  congDots:$("congDots"), congVal:$("congVal"), edemaDots:$("edemaDots"), edemaVal:$("edemaVal"), wt:$("wtVal"),
+  adv:$("advTable"), formula:$("formulaBox"),
+  callout:$("callout"), calloutBox:$("calloutBox"), calloutText:$("calloutText"), calloutLine:$("calloutLine"),
+  phaseLabel:$("phasePill")};
+var fluidTarget=0, edemaTarget=0, fluidCur=0, edemaCur=0;
+var aoBase={lumen:11, wall:24.5};
+
+var GRADE=["なし","軽い","中くらい","強い"];
+function dots(el,g){
+  var s="";
+  for(var i=0;i<3;i++){ s+='<span class="'+(i<g?"":"off")+'">●</span>'; }
+  el.innerHTML=s;
+}
+function efClassLabel(cause, ef){
+  if(cause==="normal") return "正常範囲";
+  if(cause==="as" || cause==="mr"){
+    if(ef>=50) return "EFは保たれています";
+    if(ef>=41) return "EFは軽度低下しています";
+    return "EFは低下しています";
+  }
+  if(ef<=40) return "いまのEFはHFrEFの範囲（≦40%）";
+  if(ef<=49) return "いまのEFはHFmrEFの範囲（41〜49%）";
+  return "いまのEFはHFpEFの範囲（≧50%）";
+}
+function r1(x){ return Math.round(x*10)/10; }
+
+/* ============ PVループ（v2/v3から流用） ============ */
+var PV={x0:44, x1:344, y0:262, y1:24, vmax:320};
+function pvPmax(){ return state.cause==="as" ? 240 : 180; }
+function pvX(V){ return PV.x0 + (V/PV.vmax)*(PV.x1-PV.x0); }
+function pvY(P){ return PV.y0 - (P/pvPmax())*(PV.y0-PV.y1); }
+
+function drawPVStatic(){
+  var c=CAUSES[state.cause], r=cur, Pmax=pvPmax();
+  var g="";
+  [0,80,160,240,320].forEach(function(V){
+    g+='<line x1="'+pvX(V)+'" y1="'+PV.y0+'" x2="'+pvX(V)+'" y2="'+PV.y1+'" stroke="#e4e9ee" stroke-width="1"/>';
+    g+='<text x="'+pvX(V)+'" y="278" font-size="10" fill="#8a97a3" text-anchor="middle">'+V+'</text>';
+  });
+  var ps = Pmax===240 ? [0,60,120,180,240] : [0,60,120,180];
+  ps.forEach(function(P){
+    g+='<line x1="'+PV.x0+'" y1="'+pvY(P)+'" x2="'+PV.x1+'" y2="'+pvY(P)+'" stroke="#e4e9ee" stroke-width="1"/>';
+    g+='<text x="'+(PV.x0-5)+'" y="'+(pvY(P)+3)+'" font-size="10" fill="#8a97a3" text-anchor="end">'+P+'</text>';
+  });
+  g+='<line x1="'+PV.x0+'" y1="'+PV.y0+'" x2="'+PV.x1+'" y2="'+PV.y0+'" stroke="#b9c4cc"/>';
+  g+='<line x1="'+PV.x0+'" y1="'+PV.y0+'" x2="'+PV.x0+'" y2="'+PV.y1+'" stroke="#b9c4cc"/>';
+  $("pvGrid").innerHTML=g;
+  var d="", V, P;
+  for(V=15; V<=320; V+=7){
+    P=Math.min(edpvr(c,V), Pmax*1.05);
+    d+=(V===15?"M":"L")+pvX(V).toFixed(1)+","+pvY(Math.max(P,0)).toFixed(1)+" ";
+  }
+  $("pvEdpvr").setAttribute("d", d);
+  var vTop=c.V0 + Pmax/c.Emax;
+  var ex = vTop>320 ? pvX(320) : pvX(vTop);
+  var ey = vTop>320 ? pvY(c.Emax*(320-c.V0)) : pvY(Pmax);
+  var esp=$("pvEspvr");
+  esp.setAttribute("x1", pvX(Math.max(c.V0,0))); esp.setAttribute("y1", pvY(0));
+  esp.setAttribute("x2", ex); esp.setAttribute("y2", ey);
+  var pts=[], i, u;
+  for(i=0;i<=10;i++){ V=r.ESV+(r.EDV-r.ESV)*i/10; pts.push([V, edpvr(c,V)]); }
+  pts.push([r.EDV, r.Popen]);
+  for(i=1;i<=10;i++){ u=i/10; V=r.EDV-(r.EDV-r.ESV)*u;
+    P=r.Popen+(r.ESP-r.Popen)*(0.35*u+0.65*(u*u*(3-2*u))) + 4*Math.sin(Math.PI*u);
+    pts.push([V, P]); }
+  pts.push([r.ESV, edpvr(c, r.ESV)]);
+  var lp=pts.map(function(p,i){ return (i===0?"M":"L")+pvX(p[0]).toFixed(1)+","+pvY(p[1]).toFixed(1); }).join(" ")+" Z";
+  $("pvLoop").setAttribute("d", lp);
+  var de=$("pvDotEdv"), ds=$("pvDotEsv");
+  de.setAttribute("cx", pvX(r.EDV)); de.setAttribute("cy", pvY(edpvr(c,r.EDV)));
+  ds.setAttribute("cx", pvX(r.ESV)); ds.setAttribute("cy", pvY(edpvr(c,r.ESV)));
+  var le=$("pvLblEdv"), ls=$("pvLblEsv");
+  le.setAttribute("x", pvX(r.EDV)+6); le.setAttribute("y", 292);
+  le.setAttribute("text-anchor", "start");
+  le.textContent="EDV "+Math.round(r.EDV);
+  ls.setAttribute("x", pvX(r.ESV)-6); ls.setAttribute("y", 292);
+  ls.setAttribute("text-anchor", "end");
+  ls.textContent="ESV "+Math.round(r.ESV);
+  var ar=$("pvSvArrow"), ay=pvY(7);
+  ar.setAttribute("x1", pvX(r.ESV)); ar.setAttribute("x2", pvX(r.EDV));
+  ar.setAttribute("y1", ay); ar.setAttribute("y2", ay);
+  var sl=$("pvLblSv");
+  sl.setAttribute("x", pvX((r.ESV+r.EDV)/2)); sl.setAttribute("y", ay-6);
+  sl.textContent="1回拍出量 "+Math.round(r.SVtot)+" mL";
+  $("pvLblEspvr").textContent="";
+  $("pvLblEdpvr").textContent="";
+}
+
+/* ============ 静的表示の更新 ============ */
+function render(){
+  var c=CAUSES[state.cause];
+  cur=compute(state.cause, state.vol, state.after);
+  var r=cur;
+  els.desc.textContent=c.desc;
+  els.volVal.textContent = state.vol<30?"少ない":state.vol<66?"ふつう":state.vol<86?"多い":"かなり多い";
+  els.afterVal.textContent="血圧 約"+r.SBP+" mmHg";
+  els.ef.textContent=Math.round(r.EF);
+  els.efClass.textContent=efClassLabel(state.cause, r.EF);
+  els.sv.textContent=Math.round(r.SVfwd)+" mL";
+  els.co.textContent=r.CO.toFixed(1)+" L/分";
+  els.hr.textContent=r.HR+" 回/分";
+  els.bp.textContent=r.SBP+" / "+r.DBP+" mmHg";
+  els.edv.textContent=Math.round(r.EDV);
+  els.esv.textContent=Math.round(r.ESV);
+  els.lap.textContent=Math.round(r.LAP);
+
+  var hl="";
+  if(state.cause==="mr"){
+    hl="EFは "+Math.round(r.EF)+"% ありますが、前へ進むのは1回 "+Math.round(r.SVfwd)+" mLだけです（左心房への逆流 "+Math.round(r.regVol)+" mL）。";
+  }else if(state.cause==="hfpef"){
+    hl="EFは "+Math.round(r.EF)+"% と保たれていますが、1回に送り出す量は "+Math.round(r.SVfwd)+" mL。硬い心臓は、取り込むときの圧が上がりやすいのが問題です。";
+  }else if(state.cause==="as"){
+    hl="左心室の中の圧は約 "+r.LVSP+" mmHg まで上がります（体の血圧は "+r.SBP+" mmHg）。狭い出口を押し出す負担がかかっています。";
+  }else if(state.cause==="hfref"){
+    hl="1回に送り出すのは "+Math.round(r.SVfwd)+" mL。心臓は大きくなっていますが、縮む力が弱く、送り出す割合が下がっています。";
+  }else{
+    hl="1回に "+Math.round(r.SVfwd)+" mL を送り出しています。";
+  }
+  els.heartLine.textContent=hl;
+
+  var parts=[];
+  if(r.cong===3) parts.push("肺に水がたまって、横になると息が苦しくなります");
+  else if(r.cong===2) parts.push("肺に水がたまり始めていて、動くと息切れします");
+  else if(r.cong===1) parts.push("肺に少し水がたまり気味です");
+  if(r.CO<3.6) parts.push("全身へ送る血液が足りず、疲れやすくなります");
+  if(r.edema===3) parts.push("足のむくみが強く出ています");
+  else if(r.edema===2) parts.push("足がむくんでいます");
+  else if(r.edema===1) parts.push("足に少しむくみが出ています");
+  els.status.textContent = parts.length? parts.join("。")+"。" : "肺にも足にも水はたまっておらず、落ち着いています。";
+
+  var hint="";
+  if(state.cause==="hfpef" && state.vol>60) hint="HFpEFでは、水分が少し増えただけでも肺の圧が上がりやすいのが特徴です。";
+  else if(state.cause==="hfref" && state.after>60) hint="縮む力が弱い心臓は血圧の上昇に弱く、送り出す量が大きく減ります。";
+  else if(state.cause==="mr" && state.after>60) hint="血圧が上がると逆流が増え、前へ進む血液がさらに減ります。";
+  else if(state.cause==="as" && state.vol>65) hint="出口が狭い心臓に水分が増えると、肺の圧が上がります。";
+  else if(state.cause==="normal" && state.vol>80) hint="正常な心臓でも、水分が多すぎれば肺に水がたまります。";
+  els.hint.textContent=hint;
+
+  dots(els.congDots, r.cong); els.congVal.textContent=GRADE[r.cong];
+  dots(els.edemaDots, r.edema); els.edemaVal.textContent=GRADE[r.edema];
+  els.wt.textContent=(r.dWeight>0?"+":r.dWeight<0?"−":"±")+Math.abs(r.dWeight).toFixed(1)+" kg";
+
+  /* 体の図の連動（v4: 写像レンジを拡大）
+     静脈: 右房圧で大きく張る／大動脈: 後負荷で内腔が細く・壁が厚く（拍動のしなりは tick で連動） */
+  var veinW = clamp(4 + (r.RAP-2)*1.5, 5, 27);
+  setW("svcLumen", veinW); setW("svcWall", veinW+6);
+  setW("ivcLumen", veinW); setW("ivcWall", veinW+6);
+  setW("lvlLumen", veinW*0.55); setW("lvrLumen", veinW*0.55);
+  var afterN = state.after/100;
+  aoBase.lumen = 14 - 6*afterN;
+  aoBase.wall = aoBase.lumen + 2*(3.5 + 8.5*afterN);
+  setW("aoLumenB", aoBase.lumen); setW("aoWallB", aoBase.wall);
+  /* 硬くなるほど壁の色も濃く締まった色へ */
+  function lerpC(h1, h2, f){
+    var a=[1,3,5].map(function(i){return parseInt(h1.substr(i,2),16);});
+    var b2=[1,3,5].map(function(i){return parseInt(h2.substr(i,2),16);});
+    return "#"+a.map(function(v,i){return Math.round(v+(b2[i]-v)*f).toString(16).padStart(2,"0");}).join("");
+  }
+  $("aoWallB").setAttribute("stroke", lerpC("#a34a3e", "#752a21", afterN));
+  $("aoLumenB").setAttribute("stroke", lerpC("#c05a48", "#a83a2b", afterN));
+  setW("lalLumen", aoBase.lumen*0.45); setW("larLumen", aoBase.lumen*0.45);
+  var jug=$("jugular");
+  jug.setAttribute("stroke-width", (1.5 + r.RAP*0.45).toFixed(1));
+  jug.setAttribute("opacity", clamp(0.3 + r.RAP*0.035, 0.35, 0.95).toFixed(2));
+  fluidTarget=[0,45,95,140][r.cong];
+  edemaTarget=[0,0.4,0.75,1][r.edema];
+  $("lungTintL").setAttribute("opacity", (r.cong*0.07).toFixed(2));
+  $("lungTintR").setAttribute("opacity", (r.cong*0.07).toFixed(2));
+  $("avCalc").style.display = state.cause==="as" ? "block" : "none";
+
+  /* 呼び出しラベル（体の図の座標） */
+  if(c.callout){
+    var co=c.callout, w=co.text.length*12.5+22;
+    els.callout.style.display="block";
+    els.calloutLine.setAttribute("x1", co.x); els.calloutLine.setAttribute("y1", co.y);
+    els.calloutLine.setAttribute("x2", co.tx); els.calloutLine.setAttribute("y2", co.ty);
+    els.calloutBox.setAttribute("x", co.x-w/2);
+    els.calloutBox.setAttribute("y", co.y-12);
+    els.calloutBox.setAttribute("width", w);
+    els.calloutBox.setAttribute("fill", state.cause==="as" ? "#c2496b" : state.cause==="mr" ? "#6a5aa8" : "#123a5f");
+    els.calloutText.setAttribute("x", co.x);
+    els.calloutText.setAttribute("y", co.y+4.5);
+    els.calloutText.textContent=co.text;
+  }else{
+    els.callout.style.display="none";
+  }
+
+  /* 上級者テーブル */
+  var rows=[
+    ["左室拡張末期容積（EDV）", Math.round(r.EDV)+" mL"],
+    ["左室収縮末期容積（ESV）", Math.round(r.ESV)+" mL"],
+    ["1回拍出量（全体）", Math.round(r.SVtot)+" mL"]
+  ];
+  if(state.cause==="mr"){
+    rows.push(["逆流量（左心房へ戻る量）", Math.round(r.regVol)+" mL"]);
+    rows.push(["逆流率", Math.round(r.rf*100)+" %"]);
+    rows.push(["1回拍出量（前方）", Math.round(r.SVfwd)+" mL"]);
+  }
+  rows.push(["EF（左室駆出率）", Math.round(r.EF)+" %"]);
+  rows.push(["収縮力 Emax（後負荷への代償込み）", r1(r.EmaxU)+" mmHg/mL"]);
+  rows.push(["動脈エラスタンス Ea（実効）", r.EaU.toFixed(2)+" mmHg/mL"]);
+  rows.push(["左室拡張末期圧（EDPVR）", r1(r.LVEDP)+" mmHg"]);
+  rows.push(["心拍数", r.HR+" 回/分"]);
+  rows.push(["心拍出量", r.CO.toFixed(1)+" L/分"]);
+  rows.push(["左房圧（楔入圧の目安）", Math.round(r.LAP)+" mmHg"]);
+  rows.push(["右房圧の目安", Math.round(r.RAP)+" mmHg"]);
+  rows.push(["血圧", r.SBP+" / "+r.DBP+" mmHg"]);
+  if(state.cause==="as"){
+    rows.push(["左室収縮期圧の目安", r.LVSP+" mmHg"]);
+    rows.push(["大動脈弁の平均圧較差（Gorlin）", Math.round(r.grad)+" mmHg"]);
+    rows.push(["大動脈弁口面積", "0.65 cm²（重症）"]);
+  }
+  els.adv.innerHTML=rows.map(function(x){return '<tr><th>'+x[0]+'</th><td class="num">'+x[1]+'</td></tr>';}).join("");
+
+  /* 計算式（いまの値で） */
+  var f="";
+  f+="<b>EDV</b> = 基準"+c.edvRef+" + 容積負荷 "+(r.dV>=0?"+":"")+Math.round(r.dV)+" mL × 受け入れ "+c.accept.toFixed(2)+" = <b>"+Math.round(r.EDV)+" mL</b><br>";
+  f+="<b>左室拡張末期圧</b> = "+c.P0.toFixed(1)+" × ( e<sup>"+c.k.toFixed(3)+"×("+Math.round(r.EDV)+"−"+c.Vu+")</sup> − 1 ) = <b>"+r1(r.LVEDP)+" mmHg</b>（EDPVR）<br>";
+  f+="<b>Ea</b>（後負荷レバー） = <b>"+r.Ea.toFixed(2)+" mmHg/mL</b>（レバー中央で 1.5、範囲 0.9〜2.7）→ <b>実効Ea</b> = (Ea + 動脈の硬さ "+(c.eaOff||0).toFixed(1)+") × 容積への代償 = <b>"+r.EaU.toFixed(2)+" mmHg/mL</b><br>";
+  f+="<b>収縮力（代償込み）</b> = Emax "+c.Emax+" × 後負荷への代償（Anrep効果） = <b>"+r1(r.EmaxU)+" mmHg/mL</b><br>";
+  if(state.cause==="mr"){
+    f+="<b>逆流率</b> = 0.38 + 0.22×(Ea−1.5) = <b>"+Math.round(r.rf*100)+"%</b><br>";
+    f+="<b>有効負荷 Ea'</b> = 実効Ea×(1−逆流率) + 0.15×逆流率 = <b>"+r.EaEff.toFixed(2)+" mmHg/mL</b>（左心房への低圧の流出路が並列に入るぶん、心室の負荷は下がる）<br>";
+    f+="<b>SV（全体）</b> = 収縮力×(EDV−V0) / (収縮力+Ea') = "+r1(r.EmaxU)+"×("+Math.round(r.EDV)+"−"+c.V0+") / ("+r1(r.EmaxU)+"+"+r.EaEff.toFixed(2)+") = <b>"+Math.round(r.SVtot)+" mL</b> → 前方拍出量 = SV×(1−逆流率) = <b>"+Math.round(r.SVfwd)+" mL</b>、逆流量 = <b>"+Math.round(r.regVol)+" mL</b><br>";
+  }else{
+    f+="<b>SV</b> = 収縮力×(EDV−V0) / (収縮力+実効Ea) = "+r1(r.EmaxU)+"×("+Math.round(r.EDV)+"−"+c.V0+") / ("+r1(r.EmaxU)+"+"+r.EaU.toFixed(2)+") = <b>"+Math.round(r.SVtot)+" mL</b><br>";
+  }
+  if(state.cause==="as"){
+    f+="<b>平均圧較差</b> = ( (SV/駆出時間) / (44.3×弁口面積) )² = ( ("+Math.round(r.SVtot)+"/0.28) / (44.3×0.65) )² = <b>"+Math.round(r.grad)+" mmHg</b>（Gorlinの式。SVは圧較差とつり合うよう反復計算）<br>";
+  }
+  f+="<b>右房圧の目安</b> = 1.0 + 前負荷の寄与 "+(r.volF+1).toFixed(1)+"×3.0 + 右心負荷 "+(c.rightLoad*1.6).toFixed(1)+" + 左房圧の波及 "+Math.max(0, r.LAP-15).toFixed(1)+"×0.25 = <b>"+Math.round(r.RAP)+" mmHg</b><br>";
+  f+="<b>心拍数</b> = 基準 "+c.hrBase+" + 拍出量低下への代償 "+Math.max(0,(62-r.SVfwd)).toFixed(0)+"×0.5 + 血圧低下への代償 "+Math.max(0,(100-r.SBP)).toFixed(0)+"×0.4 = <b>"+r.HR+" 回/分</b><br>";
+  f+="<b>EF</b> = SV / EDV = "+Math.round(r.SVtot)+" / "+Math.round(r.EDV)+" = <b>"+Math.round(r.EF)+"%</b>";
+  els.formula.innerHTML=f;
+
+  ["clsHFrEF","clsHFmrEF","clsHFpEF"].forEach(function(id){ $(id).classList.remove("hl"); });
+  if(state.cause==="hfref" || state.cause==="hfmref" || state.cause==="hfpef"){
+    var id2 = r.EF<=40? "clsHFrEF" : r.EF<=49? "clsHFmrEF" : "clsHFpEF";
+    $(id2).classList.add("hl");
+  }
+
+  drawPVStatic();
+}
+
+/* ============ 拍動フェーズ: 容積と圧（v2/v3から流用。ASの開きは v4 でさらに制限） ============ */
+function smooth(x){ x=clamp(x,0,1); return x*x*(3-2*x); }
+function phaseInfo(p, r, c){
+  var edp=edpvr(c, r.EDV), esp0=edpvr(c, r.ESV), V, P;
+  if(p<0.55){
+    var u=p/0.55; V=r.ESV+(r.EDV-r.ESV)*smooth(u);
+    return {V:V, P:edpvr(c,V), seg:"fill", mv:(p<0.06? smooth(p/0.06):1), av:0, u:u};
+  }
+  if(p<0.63){
+    var u2=(p-0.55)/0.08;
+    return {V:r.EDV, P:edp+(r.Popen-edp)*smooth(u2), seg:"isovolC", mv:1-smooth(u2), av:0, u:u2};
+  }
+  if(p<0.88){
+    var u3=(p-0.63)/0.25; V=r.EDV-(r.EDV-r.ESV)*smooth(u3);
+    P=r.Popen+(r.ESP-r.Popen)*(0.35*u3+0.65*smooth(u3)) + 4*Math.sin(Math.PI*u3);
+    var av = u3<0.2 ? smooth(u3/0.2) : (u3>0.85 ? 1-smooth((u3-0.85)/0.15) : 1);
+    if(state.cause==="as") av*=0.22;
+    return {V:V, P:P, seg:"eject", mv:0, av:av, u:u3};
+  }
+  var u4=(p-0.88)/0.12;
+  return {V:r.ESV, P:r.ESP+(esp0-r.ESP)*smooth(u4), seg:"isovolR", mv:0, av:0, u:u4};
+}
+var PHASE_TEXT={
+  fill:"拡張期：血液を取り込んでいる",
+  isovolC:"弁が全部閉じて、圧を上げている",
+  eject:"収縮期：大動脈へ送り出している",
+  ejectMR:"収縮期：一部が左心房へ逆流している",
+  isovolR:"弁が全部閉じて、力を抜いている"
+};
+
+/* ============ 心臓の描画（毎フレーム） ============ */
+var H={lvOuter:$("lvOuter"), lvCav:$("lvCav"), lvSheen:$("lvSheen"),
+  laOuter:$("laOuter"), laCav:$("laCav"),
+  raOuter:$("raOuter"), raCav:$("raCav"), svcStub:$("svcStub"), svcStubIn:$("svcStubIn"),
+  rvOuter:$("rvOuter"), rvCav:$("rvCav"),
+  mv1:$("mvLeaf1"), mv2:$("mvLeaf2"), av1:$("avLeaf1"), av2:$("avLeaf2"),
+  ch1:$("chord1"), ch2:$("chord2"), aoPath:$("aoPath"), pGroup:$("particles"),
+  mrJet:$("mrJet"), asJet:$("asJet"),
+  calc1:$("avCalc1"), calc2:$("avCalc2"), calc3:$("avCalc3")};
+var CX=252, CY=262;
+var lastGeom={a:0,b:0,t:0,V:0};
+var lastPhaseText="";
+
+function lerpPt(p1, p2, f){ return {x:p1.x+(p2.x-p1.x)*f, y:p1.y+(p2.y-p1.y)*f}; }
+
+function drawHeart(info, c){
+  var V=info.V;
+  /* 左室: 楕円体として容積→内腔半径。壁厚は心筋断面積一定から計算 */
+  var a=Math.cbrt(V/6.492)*12.5, b=1.55*a;
+  var t=(-(a+b)+Math.sqrt((a+b)*(a+b)+4*c.wallArea/Math.PI))/2;
+  lastGeom={a:a, b:b, t:t, V:V};
+  H.lvOuter.setAttribute("rx", (a+t).toFixed(1)); H.lvOuter.setAttribute("ry", (b+t).toFixed(1));
+  H.lvCav.setAttribute("rx", a.toFixed(1)); H.lvCav.setAttribute("ry", b.toFixed(1));
+  H.lvSheen.setAttribute("cx", (CX-a*0.38).toFixed(1)); H.lvSheen.setAttribute("cy", (CY-b*0.42).toFixed(1));
+  H.lvSheen.setAttribute("rx", (a*0.5).toFixed(1)); H.lvSheen.setAttribute("ry", (b*0.6).toFixed(1));
+
+  /* 僧帽弁の環の位置 */
+  var ann=a*0.62, annY=CY-b+4;
+
+  /* 左心房: 左房圧と逆流量で大きさが変わる。MRでは収縮期にふくらむ */
+  var rxLA=clamp(30 + cur.LAP*0.7 + (state.cause==="mr" ? cur.regVol*0.30 : 0), 32, 54);
+  if(state.cause==="mr" && info.seg==="eject") rxLA += 2.5*Math.sin(Math.PI*info.u);
+  var ryLA=rxLA*0.78, laCY=annY-ryLA+10;
+  H.laOuter.setAttribute("rx", (rxLA+7).toFixed(1)); H.laOuter.setAttribute("ry", (ryLA+7).toFixed(1));
+  H.laOuter.setAttribute("cy", laCY.toFixed(1));
+  H.laCav.setAttribute("rx", rxLA.toFixed(1)); H.laCav.setAttribute("ry", ryLA.toFixed(1));
+  H.laCav.setAttribute("cy", laCY.toFixed(1));
+  lastGeom.laCY=laCY; lastGeom.laRx=rxLA;
+
+  /* 右心房: 右房圧（前負荷）で大きく張る（v4: レンジ拡大）。拡張期にわずかに脈動 */
+  var raPulse = info.seg==="fill" ? Math.sin(Math.PI*info.u)*0.04 : 0;
+  var raS = clamp(0.70 + cur.RAP*0.040, 0.78, 1.45) * (1+raPulse);
+  H.raOuter.setAttribute("rx", (32*raS).toFixed(1)); H.raOuter.setAttribute("ry", (28*raS).toFixed(1));
+  H.raCav.setAttribute("rx", (24*raS).toFixed(1)); H.raCav.setAttribute("ry", (20*raS).toFixed(1));
+  H.svcStub.setAttribute("width", (20*raS).toFixed(1)); H.svcStub.setAttribute("x", (160-10*raS).toFixed(1));
+  H.svcStubIn.setAttribute("width", (12*raS).toFixed(1)); H.svcStubIn.setAttribute("x", (160-6*raS).toFixed(1));
+  lastGeom.raS=raS;
+
+  /* 右心室: 前負荷で大きく張り、拍動で充満と駆出を繰り返す（v4: レンジ拡大） */
+  var preloadN = state.vol/100;
+  var rvS = 0.84 + 0.42*preloadN;
+  var rvFrac = info.seg==="fill" ? smooth(info.u)
+             : info.seg==="isovolC" ? 1
+             : info.seg==="eject" ? 1-smooth(info.u) : 0;
+  H.rvOuter.setAttribute("rx", (37*(0.96+0.10*preloadN)).toFixed(1));
+  H.rvOuter.setAttribute("ry", (68*(0.97+0.06*preloadN)).toFixed(1));
+  H.rvCav.setAttribute("rx", clamp((14+10*rvFrac)*rvS, 10, 34).toFixed(1));
+  H.rvCav.setAttribute("ry", clamp((40+14*rvFrac)*rvS, 34, 62).toFixed(1));
+  lastGeom.rvFrac=rvFrac; lastGeom.rvS=rvS;
+
+  /* 僧帽弁（MRではすき間を大きく開け、後尖側を引っ込める） */
+  var A1={x:CX-ann, y:annY}, A2={x:CX+ann, y:annY};
+  var leafLen=ann*1.35, closedY=annY+leafLen*0.8;
+  lastGeom.tipY=closedY;
+  var gap=(state.cause==="mr") ? 15 : 0;
+  var tip1c={x:CX-gap/2-(gap?3:0), y:closedY+(gap?4:0)};
+  var tip2c={x:CX+gap/2+(gap?3:0), y:closedY+(gap?10:0)};
+  var tip1o={x:CX-a*0.88, y:annY+leafLen*0.62};
+  var tip2o={x:CX+a*0.88, y:annY+leafLen*0.62};
+  var tip1=lerpPt(tip1c, tip1o, info.mv), tip2=lerpPt(tip2c, tip2o, info.mv);
+  H.mv1.setAttribute("d", "M"+A1.x.toFixed(1)+","+A1.y.toFixed(1)+
+    " Q"+((A1.x+tip1.x)/2-9).toFixed(1)+","+((A1.y+tip1.y)/2+2).toFixed(1)+
+    " "+tip1.x.toFixed(1)+","+tip1.y.toFixed(1));
+  H.mv2.setAttribute("d", "M"+A2.x.toFixed(1)+","+A2.y.toFixed(1)+
+    " Q"+((A2.x+tip2.x)/2+9).toFixed(1)+","+((A2.y+tip2.y)/2+2).toFixed(1)+
+    " "+tip2.x.toFixed(1)+","+tip2.y.toFixed(1));
+  H.mv1.setAttribute("stroke-width", "5.5"); H.mv2.setAttribute("stroke-width", "5.5");
+  H.mv1.setAttribute("fill", "none"); H.mv2.setAttribute("fill", "none");
+  H.mv1.setAttribute("stroke", "url(#leafGrad)"); H.mv2.setAttribute("stroke", "url(#leafGrad)");
+  H.mv1.setAttribute("stroke-linecap", "round"); H.mv2.setAttribute("stroke-linecap", "round");
+  H.ch1.setAttribute("x1", tip1.x); H.ch1.setAttribute("y1", tip1.y);
+  H.ch1.setAttribute("x2", CX-a*0.34); H.ch1.setAttribute("y2", CY+b*0.30);
+  H.ch2.setAttribute("x1", tip2.x); H.ch2.setAttribute("y1", tip2.y);
+  H.ch2.setAttribute("x2", CX+a*0.34); H.ch2.setAttribute("y2", CY+b*0.30);
+
+  /* MRの逆流ジェット: 収縮期にすき間から左心房へ扇状に広がる */
+  if(state.cause==="mr" && info.seg==="eject"){
+    var hw = 9 + cur.regVol*0.5;
+    var topY = laCY + 10;
+    H.mrJet.setAttribute("points",
+      (CX-3).toFixed(1)+","+closedY.toFixed(1)+" "+(CX+3).toFixed(1)+","+closedY.toFixed(1)+" "+
+      (240+hw).toFixed(1)+","+topY.toFixed(1)+" "+(240-hw).toFixed(1)+","+topY.toFixed(1));
+    H.mrJet.setAttribute("opacity", (0.62*Math.sin(Math.PI*info.u)).toFixed(2));
+  }else{
+    H.mrJet.setAttribute("opacity", "0");
+  }
+
+  /* 大動脈弁（ASでは弁尖が厚く白く石灰化し、結節が出る） */
+  var P1={x:279,y:212}, P2={x:308,y:220}, CC={x:293,y:216}, MM={x:289,y:228};
+  var o=info.av;
+  var op1={x:P1.x+(CC.x-P1.x)*0.15, y:P1.y+(CC.y-P1.y)*0.15-3};
+  var op2={x:P2.x+(CC.x-P2.x)*0.15, y:P2.y+(CC.y-P2.y)*0.15-3};
+  var ta1=lerpPt(MM, op1, o), ta2=lerpPt(MM, op2, o);
+  H.av1.setAttribute("d", "M"+P1.x+","+P1.y+
+    " Q"+((P1.x+ta1.x)/2+3).toFixed(1)+","+((P1.y+ta1.y)/2-4).toFixed(1)+
+    " "+ta1.x.toFixed(1)+","+ta1.y.toFixed(1));
+  H.av2.setAttribute("d", "M"+P2.x+","+P2.y+
+    " Q"+((P2.x+ta2.x)/2+3).toFixed(1)+","+((P2.y+ta2.y)/2-4).toFixed(1)+
+    " "+ta2.x.toFixed(1)+","+ta2.y.toFixed(1));
+  var isAS = state.cause==="as";
+  var avStroke = isAS ? "#e6cf9a" : "url(#leafGrad)";
+  H.av1.setAttribute("stroke", avStroke); H.av2.setAttribute("stroke", avStroke);
+  H.av1.setAttribute("stroke-width", isAS ? "8.5" : "4.5");
+  H.av2.setAttribute("stroke-width", isAS ? "8.5" : "4.5");
+  H.av1.setAttribute("fill", "none"); H.av2.setAttribute("fill", "none");
+  H.av1.setAttribute("stroke-linecap", "round"); H.av2.setAttribute("stroke-linecap", "round");
+  if(isAS){
+    H.calc1.setAttribute("cx", ta1.x.toFixed(1)); H.calc1.setAttribute("cy", ta1.y.toFixed(1));
+    H.calc2.setAttribute("cx", ta2.x.toFixed(1)); H.calc2.setAttribute("cy", ta2.y.toFixed(1));
+    H.calc3.setAttribute("cx", CC.x); H.calc3.setAttribute("cy", CC.y+3);
+  }
+  /* ASの噴流: 収縮期に狭い弁口から細く速く抜ける */
+  if(isAS && info.seg==="eject"){
+    H.asJet.setAttribute("opacity", (0.5*Math.sin(Math.PI*info.u)).toFixed(2));
+  }else{
+    H.asJet.setAttribute("opacity", "0");
+  }
+
+  /* フェーズラベル */
+  var key = info.seg==="eject" && state.cause==="mr" ? "ejectMR" : info.seg;
+  if(PHASE_TEXT[key]!==lastPhaseText){
+    lastPhaseText=PHASE_TEXT[key];
+    els.phaseLabel.textContent=lastPhaseText;
+  }
+  return {tipMR:{x:CX, y:closedY}, frac:rvFrac};
+}
+
+/* ============ 心臓内の血流の粒（v2/v3から流用） ============ */
+var PPOOL=[], parts=[], aoLen=0;
+(function(){
+  var ns="http://www.w3.org/2000/svg";
+  for(var i=0;i<64;i++){
+    var el=document.createElementNS(ns, "circle");
+    el.setAttribute("opacity", "0");
+    H.pGroup.appendChild(el);
+    PPOOL.push(el);
+  }
+  aoLen=H.aoPath.getTotalLength();
+})();
+var spawnAcc={ao:0, jet:0, fill:0};
+function spawn(kind){
+  if(parts.length>=60) return;
+  parts.push({kind:kind, s:0, lane:(Math.random()*2-1), spd:0.85+Math.random()*0.3});
+}
+function stepParticles(dPhase, info){
+  if(dPhase>0){
+    if(info.seg==="eject"){
+      spawnAcc.ao += dPhase/0.25 * 9 * clamp(cur.SVtot/70, 0.5, 1.5);
+      if(state.cause==="mr") spawnAcc.jet += dPhase/0.25 * 10;
+    }
+    if(info.seg==="fill"){ spawnAcc.fill += dPhase/0.55 * 6; }
+    ["ao","jet","fill"].forEach(function(k){
+      while(spawnAcc[k]>=1){ spawnAcc[k]-=1; spawn(k); }
+    });
+  }
+  var used=0;
+  for(var i=parts.length-1;i>=0;i--){
+    var p=parts[i];
+    var segLen = p.kind==="ao" ? 0.25 : p.kind==="jet" ? 0.25 : 0.55;
+    p.s += (dPhase/segLen) * p.spd * 0.8;
+    if(p.s>=1 || dPhase<0){ parts.splice(i,1); continue; }
+    var el=PPOOL[used++]; if(!el) break;
+    var x, y, op=Math.sin(Math.PI*Math.min(p.s*1.12,1))*0.9;
+    if(p.kind==="ao"){
+      var pt=H.aoPath.getPointAtLength(p.s*aoLen);
+      var pt2=H.aoPath.getPointAtLength(Math.min(p.s*aoLen+2, aoLen));
+      var dx=pt2.x-pt.x, dy=pt2.y-pt.y, L=Math.max(Math.hypot(dx,dy), 0.01);
+      var spread = state.cause==="as" ? 1.2 : 7;
+      x=pt.x + (-dy/L)*p.lane*spread; y=pt.y + (dx/L)*p.lane*spread;
+      el.setAttribute("r", state.cause==="as" ? "2.6" : "3.1");
+      el.setAttribute("fill", "#eda184");
+    }else if(p.kind==="jet"){
+      var gy=lastGeom.tipY || 220;
+      var laY=(lastGeom.laCY || 190) + 6;
+      x=252 + (240-252)*p.s + p.lane*7*Math.sin(Math.PI*p.s);
+      y=gy + (laY-gy)*p.s;
+      el.setAttribute("r", "3.2");
+      el.setAttribute("fill", "#a48fe0");
+    }else{
+      var fy0=(lastGeom.laCY || 190)+14;
+      x=240 + (252-240)*p.s + p.lane*4*Math.sin(Math.PI*p.s);
+      y=fy0 + ((262+lastGeom.b*0.1)-fy0)*p.s;
+      el.setAttribute("r", "2.6");
+      el.setAttribute("fill", "#e0a08c");
+    }
+    el.setAttribute("cx", x.toFixed(1)); el.setAttribute("cy", y.toFixed(1));
+    el.setAttribute("opacity", op.toFixed(2));
+  }
+  for(var j=used;j<PPOOL.length;j++){ PPOOL[j].setAttribute("opacity", "0"); }
+}
+
+/* ============ 体全体の循環の粒 ============
+   静脈系は前負荷に応じて量・速さ・粒の大きさが大きく変わる（v4: 増幅）。
+   肺動脈・大動脈は駆出期に、肺静脈は充満期に流れる（一方向）。 */
+var BP_PATHS={}, BPOOL=[], bparts=[], bpActive=0;
+["svcPath","ivcPath","aoPathB","paPathR","paPathL","pvPathR","pvPathL","lalPath","larPath","lvlPath","lvrPath"].forEach(function(id){
+  var el=$(id); BP_PATHS[id]={el:el, len:el.getTotalLength()};
+});
+(function(){
+  var ns="http://www.w3.org/2000/svg", g=$("bodyParticles");
+  for(var i=0;i<180;i++){
+    var el=document.createElementNS(ns, "circle");
+    el.setAttribute("opacity", "0");
+    g.appendChild(el);
+    BPOOL.push(el);
+  }
+})();
+var bAcc={ven:0, pa:0, pv:0, ao:0};
+function spawnBP(id, spd, r, fill){
+  if(bparts.length>=175) return;
+  bparts.push({id:id, s:0, spd:spd, r:r, fill:fill, lane:(Math.random()*2-1)});
+}
+function stepBodyParticles(dt, dPhase, info){
+  var preloadN=state.vol/100;
+  if(dt>0){
+    bAcc.ven += dt*(1.2 + preloadN*30 + Math.max(0, cur.RAP-5)*0.4);
+    while(bAcc.ven>=1){
+      bAcc.ven-=1; var q=Math.random();
+      var id = q<0.30 ? "svcPath" : q<0.72 ? "ivcPath" : q<0.86 ? "lvlPath" : "lvrPath";
+      spawnBP(id, 0.13+0.62*preloadN, 2.6+1.9*preloadN, "#d7e3f8");
+    }
+    if(info.seg==="fill"){ bAcc.pv += (dPhase/0.55)*5; }
+    while(bAcc.pv>=1){ bAcc.pv-=1; spawnBP(Math.random()<0.5?"pvPathR":"pvPathL", 0.85, 2.8, "#f6c1ae"); }
+  }
+  if(dPhase>0 && info.seg==="eject"){
+    bAcc.pa += (dPhase/0.25)*(3 + cur.SVtot*0.07);
+    while(bAcc.pa>=1){ bAcc.pa-=1; spawnBP(Math.random()<0.5?"paPathR":"paPathL", 1.0, 3.0, "#c9d6f2"); }
+    bAcc.ao += (dPhase/0.25)*(4 + cur.SVfwd*0.08);
+    while(bAcc.ao>=1){
+      bAcc.ao-=1; var q2=Math.random();
+      var id2 = q2<0.62 ? "aoPathB" : q2<0.81 ? "lalPath" : "larPath";
+      spawnBP(id2, clamp(1.08*(1.18-cur.Ea*0.15), 0.45, 1.1), 3.4, "#f7b09c");
+    }
+  }
+  var used=0;
+  for(var i=bparts.length-1;i>=0;i--){
+    var p=bparts[i];
+    p.s += p.spd*dt;
+    if(p.s>=1){ bparts.splice(i,1); continue; }
+    var el=BPOOL[used++]; if(!el) break;
+    var P=BP_PATHS[p.id];
+    var pt=P.el.getPointAtLength(p.s*P.len);
+    var pt2=P.el.getPointAtLength(Math.min(p.s*P.len+2, P.len));
+    var dx=pt2.x-pt.x, dy=pt2.y-pt.y, L=Math.max(Math.hypot(dx,dy), 0.01);
+    var spread = p.id==="aoPathB" ? 3.5 : 2.6;
+    var x=pt.x + (-dy/L)*p.lane*spread, y=pt.y + (dx/L)*p.lane*spread;
+    el.setAttribute("cx", x.toFixed(1)); el.setAttribute("cy", y.toFixed(1));
+    el.setAttribute("r", p.r);
+    el.setAttribute("fill", p.fill);
+    el.setAttribute("opacity", (Math.sin(Math.PI*Math.min(p.s*1.15,1))*0.95).toFixed(2));
+  }
+  bpActive=used;
+  for(var j=used;j<BPOOL.length;j++){ BPOOL[j].setAttribute("opacity", "0"); }
+}
+
+/* ============ アニメーション ============ */
+var phase=0, lastT=null, prevPhase=0;
+function tick(t){
+  requestAnimationFrame(tick);
+  if(lastT===null) lastT=t;
+  var dt=Math.min(0.1, (t-lastT)/1000); lastT=t;
+  var c=CAUSES[state.cause];
+  if(state.playing){ phase=(phase + dt*(cur.HR/60)*state.speed)%1; }
+  var dPhase=phase-prevPhase; if(dPhase<0) dPhase+=1;
+  if(!state.playing) dPhase=0;
+  prevPhase=phase;
+  var info=phaseInfo(phase, cur, c);
+  drawHeart(info, c);
+  var dot=$("pvDot");
+  dot.setAttribute("cx", pvX(info.V).toFixed(1));
+  dot.setAttribute("cy", pvY(Math.max(info.P, 0)).toFixed(1));
+  stepParticles(dPhase, info);
+  stepBodyParticles(state.playing?dt:0, dPhase, info);
+  /* 大動脈のしなり: 駆出期に膨らむ。後負荷が高いほど壁が硬く、膨らみが消える */
+  var afterN=state.after/100;
+  var pulse = info.seg==="eject" ? Math.sin(Math.PI*info.u) : 0;
+  var amp = 0.20*(1-afterN) + 0.02;
+  var fL = 1 + amp*pulse, fW = 1 + amp*0.55*pulse;
+  setW("aoLumenB", aoBase.lumen*fL);
+  setW("aoWallB", aoBase.wall*fW);
+  setW("aoLumen", (25 - 6*afterN)*fL);
+  setW("aoWall", (37 + 9*afterN)*fW);
+  /* 肺の水位・浮腫をなめらかに追従 */
+  fluidCur += (fluidTarget-fluidCur)*Math.min(1, dt*3);
+  ["lungFluidL","lungFluidR"].forEach(function(id){
+    var fl=$(id);
+    fl.setAttribute("height", fluidCur.toFixed(1));
+    fl.setAttribute("y", (344-fluidCur).toFixed(1));
+  });
+  edemaCur += (edemaTarget-edemaCur)*Math.min(1, dt*3);
+  $("edemaLegs").setAttribute("opacity", edemaCur.toFixed(2));
+}
+requestAnimationFrame(tick);
+
+/* ============ 操作の配線 ============ */
+document.querySelectorAll("#causeBtns button").forEach(function(b){
+  b.addEventListener("click", function(){
+    document.querySelectorAll("#causeBtns button").forEach(function(x){ x.classList.remove("on"); });
+    b.classList.add("on");
+    state.cause=b.getAttribute("data-cause");
+    render();
+  });
+});
+els.vol.addEventListener("input", function(){ state.vol=+els.vol.value; render(); });
+els.after.addEventListener("input", function(){ state.after=+els.after.value; render(); });
+var PRESETS={salt:{vol:78}, fluid:{vol:88, after:55}, bpup:{after:85}, diuretic:{vol:26}, reset:{vol:50, after:50}};
+document.querySelectorAll("[data-preset]").forEach(function(b){
+  b.addEventListener("click", function(){
+    var p=PRESETS[b.getAttribute("data-preset")];
+    if(p.vol!==undefined){ state.vol=p.vol; els.vol.value=p.vol; }
+    if(p.after!==undefined){ state.after=p.after; els.after.value=p.after; }
+    render();
+  });
+});
+document.querySelectorAll("#speedBtns button").forEach(function(b){
+  b.addEventListener("click", function(){
+    document.querySelectorAll("#speedBtns button").forEach(function(x){ x.classList.remove("on"); });
+    b.classList.add("on");
+    state.speed=+b.getAttribute("data-speed");
+  });
+});
+$("playBtn").addEventListener("click", function(){
+  state.playing=!state.playing;
+  this.textContent = state.playing ? "止める" : "動かす";
+});
+
+render();
+
+/* QA・検証用フック */
+window.__sim={compute:compute, CAUSES:CAUSES, state:state, render:render,
+  phaseInfo:phaseInfo, geom:function(){ return lastGeom; },
+  veinW:function(){ return parseFloat($("svcLumen").getAttribute("stroke-width")); },
+  aoW:function(){ return parseFloat($("aoLumenB").getAttribute("stroke-width")); },
+  aoWallW:function(){ return parseFloat($("aoWallB").getAttribute("stroke-width")); },
+  raRx:function(){ return parseFloat($("raOuter").getAttribute("rx")); },
+  rvRx:function(){ return parseFloat($("rvCav").getAttribute("rx")); },
+  bpCount:function(){ return bpActive; },
+  fluidH:function(){ return fluidCur; },
+  mrJetOp:function(){ return parseFloat($("mrJet").getAttribute("opacity")); },
+  asJetOp:function(){ return parseFloat($("asJet").getAttribute("opacity")); },
+  setState:function(cause, vol, after){
+    if(cause){ state.cause=cause;
+      document.querySelectorAll("#causeBtns button").forEach(function(x){
+        x.classList.toggle("on", x.getAttribute("data-cause")===cause); });
+    }
+    if(vol!==undefined && vol!==null){ state.vol=vol; els.vol.value=vol; }
+    if(after!==undefined && after!==null){ state.after=after; els.after.value=after; }
+    render();
+  },
+  setPhase:function(p){ phase=p; prevPhase=p; state.playing=false; $("playBtn").textContent="動かす"; }};
+})();
+</script>
+</body>
+</html>
