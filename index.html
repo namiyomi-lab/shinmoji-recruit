@@ -63,6 +63,14 @@ a:active{opacity:.6}
 .btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
 footer{padding:52px 0 64px;background:var(--surface)}
 @media (prefers-reduced-motion:reduce){.reveal{transition:none;opacity:1;transform:none}.scroll-hint::after{animation:none}.hero-img,.photo img{transform:none}}
+
+.gallery{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;margin:36px -28px 0;padding:4px 28px 20px;scrollbar-width:none}
+.gallery::-webkit-scrollbar{display:none}
+.g-card{flex:0 0 78%;max-width:320px;scroll-snap-align:center;text-decoration:none;color:var(--ink)}
+.g-card img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:18px;background:var(--surface)}
+.g-card .g-cap{display:block;margin-top:12px;font-size:16px;font-weight:600;line-height:1.45}
+.g-card .g-sub{display:block;margin-top:3px;font-size:13px;color:var(--sub)}
+.g-hint{margin-top:4px;font-size:13px;color:var(--sub);letter-spacing:.08em}
 </style>
 </head>
 <body>
@@ -97,6 +105,32 @@ footer{padding:52px 0 64px;background:var(--surface)}
     <p class="quote-src reveal d3">先輩看護師のおすすめポイント（マイナビ看護学生より）<br>
     <a href="https://nurse.mynavi.jp/student/hospitals/outline/108950/senior_detail/22">先輩インタビューを読む ›</a></p>
     <figure class="photo reveal"><img class="parallax" src="photos/slider03.webp" alt="新小文字病院 スタッフ" loading="lazy"><figcaption>新小文字病院（公式サイト写真）</figcaption></figure>
+  </div>
+</section>
+
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow reveal">看護師の日常</p>
+    <h2 class="reveal d1">現場の毎日を、<br>写真で。</h2>
+    <p class="lead reveal d2">看護部の公式Instagramから、病棟・外来・手術室・救急の普段の様子を集めました。横にスワイプして、気になる写真はタップ。</p>
+    <div class="gallery reveal d2">
+      <a class="g-card" href="https://www.instagram.com/reel/DgjZvw9u9CD/"><img src="photos/daily/01_pair.jpg" alt="先輩とペアで業務" loading="lazy"><span class="g-cap">先輩とペアで業務</span><span class="g-sub">4階病棟・1年目看護師 ›</span></a>
+      <a class="g-card" href="https://www.instagram.com/reel/DgjZvw9u9CD/"><img src="photos/daily/02_shugi.jpg" alt="苦手な手技も、先輩と何度も練習" loading="lazy"><span class="g-cap">苦手な手技も、先輩と何度も練習</span><span class="g-sub">4階病棟・1年目看護師 ›</span></a>
+      <a class="g-card" href="https://www.instagram.com/reel/Dg2E6BdKeHa/"><img src="photos/daily/03_pc.jpg" alt="情報収集の時間" loading="lazy"><span class="g-cap">情報収集の時間</span><span class="g-sub">6階・整形外科病棟の1日 ›</span></a>
+      <a class="g-card" href="https://www.instagram.com/reel/Dg2E6BdKeHa/"><img src="photos/daily/04_roka.jpg" alt="病棟の廊下で記録" loading="lazy"><span class="g-cap">病棟の廊下で記録</span><span class="g-sub">6階・整形外科病棟の1日 ›</span></a>
+      <a class="g-card" href="https://www.instagram.com/reel/DgW3TYgKrM5/"><img src="photos/daily/05_8f.jpg" alt="日常業務の様子" loading="lazy"><span class="g-cap">日常業務の様子</span><span class="g-sub">8階病棟（外科・消化器内科・呼吸器外科） ›</span></a>
+      <a class="g-card" href="https://www.instagram.com/reel/Df1UjuOq17H/"><img src="photos/daily/06_5f.jpg" alt="チームで動く病棟" loading="lazy"><span class="g-cap">チームで動く病棟</span><span class="g-sub">5階病棟（脳神経外科・内科・泌尿器科） ›</span></a>
+      <a class="g-card" href="https://www.instagram.com/reel/DfCTMUFKkmo/"><img src="photos/daily/07_hikitsugi.jpg" alt="引継ぎの時間" loading="lazy"><span class="g-cap">引継ぎの時間</span><span class="g-sub">4階病棟看護師の日常 ›</span></a>
+      <a class="g-card" href="https://www.instagram.com/reel/Dg7deEOqrGE/"><img src="photos/daily/08_shujutsu.jpg" alt="手術室の中" loading="lazy"><span class="g-cap">手術室の中</span><span class="g-sub">手術室のご紹介 ›</span></a>
+      <a class="g-card" href="https://www.instagram.com/reel/DfXDxFIq2SM/"><img src="photos/daily/09_kyukyu.jpg" alt="救急外来、物品の準備" loading="lazy"><span class="g-cap">救急外来、物品の準備</span><span class="g-sub">救急外来看護師の一日 ›</span></a>
+      <a class="g-card" href="https://www.instagram.com/reel/Dei2KB-KLKW/"><img src="photos/daily/10_toseki.jpg" alt="透析室の朝" loading="lazy"><span class="g-cap">透析室の朝</span><span class="g-sub">透析室看護師の1日 ›</span></a>
+      <a class="g-card" href="https://www.instagram.com/reel/DfE00grKSl1/"><img src="photos/daily/11_lunch.jpg" alt="お昼ごはん" loading="lazy"><span class="g-cap">お昼ごはん</span><span class="g-sub">外来看護師の1日 ›</span></a>
+      <a class="g-card" href="https://www.instagram.com/reel/Dgoea_gq3fa/"><img src="photos/daily/13_bls.jpg" alt="全職員対象のBLS研修" loading="lazy"><span class="g-cap">全職員対象のBLS研修</span><span class="g-sub">研修修了バッジ ›</span></a>
+      <a class="g-card" href="https://www.instagram.com/reel/DcM34adP4g0/"><img src="photos/daily/12_rooftop.jpg" alt="ヘリポートから" loading="lazy"><span class="g-cap">ヘリポートから</span><span class="g-sub">看護部長挨拶 ›</span></a>
+    </div>
+    <p class="g-hint reveal">← スワイプで次へ ／ タップで元の投稿へ</p>
+    <p class="small reveal" style="margin-top:20px">写真：新小文字病院看護部公式Instagram <a href="https://www.instagram.com/shinkomonji_kango/">@shinkomonji_kango</a></p>
   </div>
 </section>
 
